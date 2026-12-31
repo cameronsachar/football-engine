@@ -1,0 +1,2988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFL 2026 Season Engine — Monte Carlo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --field:#0b1418;        /* deep turf-shadow */
+  --field2:#101d22;
+  --panel:#16262c;
+  --line:#24403f;         /* chalk-dark */
+  --chalk:#e8efe9;        /* yard-line white */
+  --mute:#7e968f;
+  --amber:#f0a828;        /* endzone amber - primary accent */
+  --cyan:#4fd1c5;         /* chalk cyan - secondary */
+  --red:#e0574e;
+  --green:#5fbf7d;
+  --r:3px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.014) 0 1px, transparent 1px 64px),
+    linear-gradient(180deg,var(--field) 0%, var(--field2) 100%);
+  background-attachment:fixed;
+  color:var(--chalk);
+  font-family:'Inter',system-ui,-apple-system,sans-serif;
+  font-size:14px; line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1420px;margin:0 auto;padding:28px 20px 80px}
+
+/* ---------- masthead ---------- */
+header{border-bottom:2px solid var(--line);padding-bottom:18px;margin-bottom:22px}
+.eyebrow{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--amber)}
+h1{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:700;font-size:clamp(38px,6.5vw,70px);
+   line-height:.92;letter-spacing:-.01em;margin:8px 0 6px;text-transform:uppercase}
+h1 em{font-style:normal;color:var(--amber)}
+.sub{color:var(--mute);max-width:70ch;font-size:13.5px}
+.stamp{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--mute);margin-top:10px}
+.stamp b{color:var(--cyan);font-weight:500}
+
+/* ---------- layout ---------- */
+.grid{display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:start}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.panel h2{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.06em;
+  font-size:17px;font-weight:600;margin:0 0 4px}
+.panel h2 .n{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--amber);margin-right:7px;letter-spacing:.1em}
+.panel .hint{color:var(--mute);font-size:11.5px;margin:0 0 14px}
+.sec{margin-bottom:22px}
+
+/* ---------- controls ---------- */
+.ctl{margin-bottom:11px}
+.ctl label{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute);margin-bottom:3px;gap:8px}
+.ctl label b{color:var(--chalk);font-family:'IBM Plex Mono',monospace;font-weight:500;font-size:11px}
+input[type=range]{width:100%;height:3px;-webkit-appearance:none;appearance:none;background:var(--line);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;
+  background:var(--amber);cursor:pointer;border:2px solid var(--panel)}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--amber);cursor:pointer;border:2px solid var(--panel)}
+input[type=range]:focus-visible{box-shadow:0 0 0 2px var(--cyan)}
+select,input[type=number]{background:var(--field);color:var(--chalk);border:1px solid var(--line);
+  border-radius:var(--r);padding:6px 8px;font-family:'IBM Plex Mono',monospace;font-size:12px;width:100%}
+button{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.08em;font-weight:600;
+  font-size:14px;background:var(--amber);color:#14100a;border:0;border-radius:var(--r);
+  padding:11px 14px;cursor:pointer;width:100%}
+button:hover{filter:brightness(1.09)}
+button.ghost{background:transparent;color:var(--cyan);border:1px solid var(--line)}
+button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.grp{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--amber);border-bottom:1px solid var(--line);padding-bottom:5px;margin:18px 0 11px}
+.grp:first-of-type{margin-top:0}
+
+/* ---------- tables ---------- */
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;
+   color:var(--mute);text-align:right;padding:7px 6px;border-bottom:1px solid var(--line);font-weight:500;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th.l,td.l{text-align:left}
+td{padding:6px;border-bottom:1px solid rgba(36,64,63,.42);font-variant-numeric:tabular-nums;text-align:right}
+tbody tr:hover{background:rgba(79,209,197,.05)}
+.tm{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:15px;letter-spacing:.01em;white-space:nowrap}
+.tag{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--mute);letter-spacing:.08em}
+.pct{font-family:'IBM Plex Mono',monospace;font-size:12px}
+.hi{color:var(--amber);font-weight:600}
+.lo{color:var(--mute)}
+.pos{color:var(--green)}.neg{color:var(--red)}
+
+/* ridgeline sparkline cell */
+.spark{display:block;width:132px;height:22px}
+
+/* ---------- odds bars ---------- */
+.bar{position:relative;height:20px;background:rgba(255,255,255,.045);border-radius:2px;overflow:hidden}
+.bar>span{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--amber),#c98118)}
+.bar.c>span{background:linear-gradient(90deg,var(--cyan),#2f8f88)}
+
+/* conference split */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.confhead{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.1em;font-size:13px;
+  color:var(--cyan);border-bottom:1px solid var(--line);padding-bottom:6px;margin:0 0 10px}
+
+/* status */
+#status{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--cyan);margin-top:10px;min-height:16px}
+.warn{background:rgba(240,168,40,.08);border-left:2px solid var(--amber);padding:10px 12px;font-size:11.5px;
+  color:#d9c9a8;margin-bottom:18px;border-radius:0 var(--r) var(--r) 0}
+.foot{color:var(--mute);font-size:11.5px;border-top:1px solid var(--line);margin-top:34px;padding-top:16px;max-width:88ch}
+details summary{cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--cyan);margin-bottom:10px}
+.editgrid{max-height:300px;overflow:auto}
+.editgrid table{font-size:11px}
+.editgrid input{width:52px;padding:2px 4px;font-size:11px;text-align:right}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Monte Carlo Season Engine · Drive-Outcome Model</div>
+  <h1>NFL 2026<em>—</em>27<br>Season Simulator</h1>
+  <p class="sub">Simulates all 272 regular-season games and the full playoff bracket to Super Bowl LXI. Same skeleton as the World Cup engine — 13 weighted factors feeding a stochastic scoring process — with football's actual scoring physics substituted for the Poisson goal counter.</p>
+  <div class="stamp">Rosters &amp; market lines current to <b>22 Aug 2026</b> · Schedule: exact 2026 opponent set, home/away verified · Super Bowl LXI · 14 Feb 2027 · SoFi Stadium</div>
+</header>
+
+<div class="warn">
+  <b>Roster timing.</b> Teams still carry up to 90 players; the cut to 53 lands 30 Aug at 6pm ET, with waiver claims clearing 31 Aug. Roughly 1,180 players are still to be released league-wide. Re-baseline the factor grid after cutdown weekend — every input below is editable.
+</div>
+
+<div class="grid">
+
+  <!-- ============ LEFT: CONTROLS ============ -->
+  <div>
+    <div class="panel sec">
+      <h2><span class="n">01</span>Run</h2>
+      <p class="hint">Each season plays 272 games drive by drive, then the bracket.</p>
+      <div class="ctl">
+        <label for="nsims">Seasons simulated</label>
+        <select id="nsims">
+          <option value="2500">2,500 — fast</option>
+          <option value="10000" selected>10,000 — standard</option>
+          <option value="25000">25,000 — precise</option>
+        </select>
+      </div>
+      <button id="run">Run simulation</button>
+      <button class="ghost" id="reset" style="margin-top:8px">Reset to defaults</button>
+      <div id="status">Ready.</div>
+    </div>
+
+    <div class="panel sec">
+      <h2><span class="n">02</span>Factor weights</h2>
+      <p class="hint">How much each input drives a team's rating. Defaults reflect measured NFL win-share: quarterback play dwarfs everything else.</p>
+
+      <div class="grp">Offense</div>
+      <div class="ctl"><label for="w0">Quarterback <b id="v0">22</b></label><input type="range" id="w0" min="0" max="35" value="22"></div>
+      <div class="ctl"><label for="w1">Pass-catchers <b id="v1">10</b></label><input type="range" id="w1" min="0" max="25" value="10"></div>
+      <div class="ctl"><label for="w2">Run game <b id="v2">5</b></label><input type="range" id="w2" min="0" max="25" value="5"></div>
+      <div class="ctl"><label for="w3">Offensive line <b id="v3">8</b></label><input type="range" id="w3" min="0" max="25" value="8"></div>
+
+      <div class="grp">Defense</div>
+      <div class="ctl"><label for="w4">Pass rush <b id="v4">11</b></label><input type="range" id="w4" min="0" max="25" value="11"></div>
+      <div class="ctl"><label for="w5">Coverage <b id="v5">10</b></label><input type="range" id="w5" min="0" max="25" value="10"></div>
+      <div class="ctl"><label for="w6">Run defense <b id="v6">6</b></label><input type="range" id="w6" min="0" max="25" value="6"></div>
+
+      <div class="grp">Everything else</div>
+      <div class="ctl"><label for="w7">Special teams <b id="v7">4</b></label><input type="range" id="w7" min="0" max="20" value="4"></div>
+      <div class="ctl"><label for="w8">Coaching &amp; scheme <b id="v8">7</b></label><input type="range" id="w8" min="0" max="25" value="7"></div>
+      <div class="ctl"><label for="w9">Explosive-play rate <b id="v9">6</b></label><input type="range" id="w9" min="0" max="20" value="6"></div>
+      <div class="ctl"><label for="w10">Situational (RZ / 3rd / TO) <b id="v10">5</b></label><input type="range" id="w10" min="0" max="20" value="5"></div>
+      <div class="ctl"><label for="w11">Health &amp; availability <b id="v11">4</b></label><input type="range" id="w11" min="0" max="20" value="4"></div>
+      <div class="ctl"><label for="w12">Depth &amp; continuity <b id="v12">2</b></label><input type="range" id="w12" min="0" max="15" value="2"></div>
+    </div>
+
+    <div class="panel sec">
+      <h2><span class="n">03</span>Game context</h2>
+      <p class="hint">Situational points applied per game, plus how much to trust the market over the factor grid.</p>
+      <div class="ctl"><label for="hfa">Home field (pts) <b id="vhfa">1.8</b></label><input type="range" id="hfa" min="0" max="40" value="18"></div>
+      <div class="ctl"><label for="alt">Denver altitude (pts) <b id="valt">0.9</b></label><input type="range" id="alt" min="0" max="25" value="9"></div>
+      <div class="ctl"><label for="div">Divisional tightening <b id="vdiv">12%</b></label><input type="range" id="div" min="0" max="30" value="12"></div>
+      <div class="ctl"><label for="var">Game variance <b id="vvar">1.00×</b></label><input type="range" id="var" min="70" max="140" value="100"></div>
+      <div class="ctl"><label for="blend">Market anchor <b id="vblend">55%</b></label><input type="range" id="blend" min="0" max="100" value="55"></div>
+      <p class="hint" style="margin:8px 0 0">At 100% the engine reproduces Vegas win totals against the real schedule. At 0% it runs purely off your factor grid. The gap between them is where an edge would live.</p>
+    </div>
+
+    <div class="panel">
+      <h2><span class="n">04</span>Team inputs</h2>
+      <p class="hint">Edit any rating (0–100) or win total, then re-run.</p>
+      <details>
+        <summary>Open factor grid</summary>
+        <div class="editgrid" id="editgrid"></div>
+      </details>
+    </div>
+  </div>
+
+  <!-- ============ RIGHT: RESULTS ============ -->
+  <div>
+    <div class="panel sec">
+      <h2><span class="n">A</span>Super Bowl LXI</h2>
+      <p class="hint">Championship probability, and the two paths to Inglewood.</p>
+      <div class="two">
+        <div><div class="confhead">Title odds</div><div id="sbTable"></div></div>
+        <div><div class="confhead">Conference championship</div><div id="confTable"></div></div>
+      </div>
+    </div>
+
+    <div class="panel sec">
+      <h2><span class="n">B</span>Projected standings</h2>
+      <p class="hint">Mean wins with the full simulated win distribution beside it — the ridge is the honest picture, the average is just its center of mass.</p>
+      <div class="two">
+        <div><div class="confhead">American Football Conference</div><div id="afcStand"></div></div>
+        <div><div class="confhead">National Football Conference</div><div id="nfcStand"></div></div>
+      </div>
+    </div>
+
+    <div class="panel sec">
+      <h2><span class="n">C</span>Division races</h2>
+      <p class="hint">Probability of winning the division outright.</p>
+      <div id="divRaces"></div>
+    </div>
+
+    <div class="panel sec">
+      <h2><span class="n">D</span>Single game</h2>
+      <p class="hint">Pull any matchup out of the season and see the score distribution the engine actually draws from.</p>
+      <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:end;margin-bottom:14px">
+        <div class="ctl" style="margin:0"><label for="away">Away</label><select id="away"></select></div>
+        <div style="font-family:'Barlow Condensed';font-size:13px;color:var(--mute);padding-bottom:8px">AT</div>
+        <div class="ctl" style="margin:0"><label for="home">Home</label><select id="home"></select></div>
+      </div>
+      <div id="gameOut"></div>
+    </div>
+
+
+    <div class="panel">
+      <h2><span class="n">F</span>Data instrument</h2>
+      <p class="hint">Opponent-adjusted ratings from played games only, through week <b id="dwk">&mdash;</b>. Uses <b>no market line</b>. Measurably worse than the line where one exists &mdash; Brier 0.22297 against 0.20736, pick accuracy 63.0% against 68.5% &mdash; so reach for it when there is no line, and always say which instrument produced the number. A team missing from the table cannot be priced here; the honest answer is then &ldquo;I cannot price this&rdquo;.</p>
+      <div style="display:grid;grid-template-columns:1fr auto 1fr auto;gap:12px;align-items:end;margin-bottom:14px">
+        <div class="ctl" style="margin:0"><label for="dAway">Away</label><input id="dAway" list="dTeams" placeholder="NYJ"></div>
+        <div style="font-family:'Barlow Condensed';font-size:13px;color:var(--mute);padding-bottom:8px">AT</div>
+        <div class="ctl" style="margin:0"><label for="dHome">Home</label><input id="dHome" list="dTeams" placeholder="BUF"></div>
+        <div class="ctl" style="margin:0"><label for="dNeu">Neutral</label><select id="dNeu"><option value="0">no</option><option value="1">yes</option></select></div>
+      </div>
+      <datalist id="dTeams"></datalist>
+      <div style="display:flex;gap:28px;flex-wrap:wrap">
+        <div><label>P(home)</label><div id="dpH" style="font-size:30px;font-weight:600">&mdash;</div></div>
+        <div><label>P(away)</label><div id="dpA" style="font-size:30px;font-weight:600">&mdash;</div></div>
+        <div><label>Exp. margin (home)</label><div id="dem" style="font-size:30px;font-weight:600">&mdash;</div></div>
+      </div>
+      <p class="hint" id="dsrc" style="margin-top:12px">&mdash;</p>
+    </div>
+    <div class="panel">
+      <h2><span class="n">E</span>Model calibration</h2>
+      <p class="hint">What the engine produces versus what NFL history says it should.</p>
+      <div id="calib"></div>
+    </div>
+  </div>
+</div>
+
+<p class="foot">
+The scoring process is drive-based, not Poisson. A football game is roughly 11 possessions a side, each ending in a touchdown, field goal, punt/downs, or turnover; points arrive in 3s and 7s. Drawing from that multinomial produces a margin standard deviation near 13.5 points with no fudge factor — which is why a 3-point favorite here wins about 59% of the time rather than 70%. Team ratings are anchored to consensus win totals solved against the exact 2026 opponent set, so strength of schedule is real rather than assumed. Playoff seeding applies head-to-head, division record, and conference record as tiebreakers; the full NFL cascade goes deeper, but those three settle the overwhelming majority of cases. Everything downstream of the priors is only as good as the priors, and in August the priors are the weakest they will be all year.
+</p>
+
+</div>
+
+<script>
+"use strict";
+
+/* ==================================================================
+   TEAM DATA
+   Factors: QB, PassCatch, RunOff, OLine, PassRush, Coverage, RunDef,
+            SpTeams, Coaching, Explosive, Situational, Health, Depth
+   win = consensus 2026 market win total (late Aug)
+   r25 = 2025 final record, for reference
+   ================================================================== */
+const F = ['QB','REC','RUN','OL','RSH','COV','RD','ST','CCH','EXP','SIT','HLT','DEP'];
+const OFF_IDX = [0,1,2,3,9,10];   // factors that describe offense
+const DEF_IDX = [4,5,6];          // factors that describe defense
+
+const TEAMS = {
+ BUF:{n:'Bills',    c:'AFC',d:'East', win:10.5,r25:'12-5',  f:[95,74,82,84,76,70,76,74,84,82,84,82,78]},
+ MIA:{n:'Dolphins', c:'AFC',d:'East', win: 4.5,r25:'7-10',  f:[52,64,56,54,60,58,54,60,58,66,52,68,50]},
+ NE :{n:'Patriots', c:'AFC',d:'East', win: 9.5,r25:'14-3',  f:[88,80,74,80,80,84,80,78,88,78,84,84,80]},
+ NYJ:{n:'Jets',     c:'AFC',d:'East', win: 5.5,r25:'3-14',  f:[54,60,66,64,70,66,68,62,62,58,54,66,56]},
+
+ BAL:{n:'Ravens',   c:'AFC',d:'North',win:11.5,r25:'8-9',   f:[93,78,88,80,80,72,82,70,85,86,80,72,78]},
+ CIN:{n:'Bengals',  c:'AFC',d:'North',win: 9.5,r25:'6-11',  f:[92,92,62,66,68,62,60,66,70,90,70,66,62]},
+ CLE:{n:'Browns',   c:'AFC',d:'North',win: 5.5,r25:'5-12',  f:[54,58,56,62,66,70,72,66,66,56,58,70,58]},
+ PIT:{n:'Steelers', c:'AFC',d:'North',win: 8.5,r25:'10-7',  f:[70,68,70,72,84,76,82,76,82,66,74,74,72]},
+
+ HOU:{n:'Texans',   c:'AFC',d:'South',win: 9.5,r25:'12-5',  f:[84,82,66,68,90,88,80,72,82,78,76,78,74]},
+ IND:{n:'Colts',    c:'AFC',d:'South',win: 7.5,r25:'8-9',   f:[68,74,82,78,66,64,68,70,70,72,66,72,66]},
+ JAX:{n:'Jaguars',  c:'AFC',d:'South',win: 8.5,r25:'13-4',  f:[80,80,74,74,78,80,74,74,80,80,74,76,72]},
+ TEN:{n:'Titans',   c:'AFC',d:'South',win: 6.5,r25:'3-14',  f:[68,66,62,62,68,64,66,64,66,66,60,74,60]},
+
+ DEN:{n:'Broncos',  c:'AFC',d:'West', win: 9.5,r25:'14-3',  f:[76,74,72,78,92,90,82,80,86,72,82,80,80]},
+ KC :{n:'Chiefs',   c:'AFC',d:'West', win:10.5,r25:'6-11',  f:[90,76,68,76,82,80,76,82,94,74,88,68,80]},
+ LV :{n:'Raiders',  c:'AFC',d:'West', win: 5.5,r25:'3-14',  f:[56,62,68,60,68,58,62,62,66,62,56,74,56]},
+ LAC:{n:'Chargers', c:'AFC',d:'West', win: 9.5,r25:'11-6',  f:[87,76,70,74,78,78,76,74,84,76,78,78,74]},
+
+ DAL:{n:'Cowboys',  c:'NFC',d:'East', win: 8.5,r25:'7-9-1', f:[82,86,66,78,76,62,64,66,66,84,66,70,64]},
+ NYG:{n:'Giants',   c:'NFC',d:'East', win: 7.5,r25:'4-13',  f:[70,74,72,68,84,66,72,62,68,74,62,68,62]},
+ PHI:{n:'Eagles',   c:'NFC',d:'East', win:10.5,r25:'11-6',  f:[84,80,90,88,80,74,80,74,82,78,82,78,80]},
+ WAS:{n:'Commanders',c:'NFC',d:'East',win: 7.5,r25:'5-12',  f:[82,72,76,70,64,62,64,66,78,78,70,62,62]},
+
+ CHI:{n:'Bears',    c:'NFC',d:'North',win: 9.5,r25:'11-6',  f:[80,82,74,78,74,74,72,76,84,82,74,74,72]},
+ DET:{n:'Lions',    c:'NFC',d:'North',win:10.5,r25:'9-8',   f:[80,86,86,82,74,72,74,74,82,88,80,74,76]},
+ GB :{n:'Packers',  c:'NFC',d:'North',win:10.5,r25:'9-7-1', f:[82,82,78,80,84,78,82,68,82,80,76,78,80]},
+ MIN:{n:'Vikings',  c:'NFC',d:'North',win: 8.5,r25:'9-8',   f:[70,80,70,76,80,76,78,70,84,74,72,74,72]},
+
+ ATL:{n:'Falcons',  c:'NFC',d:'South',win: 7.5,r25:'8-9',   f:[66,80,78,72,62,68,70,66,78,76,66,58,64]},
+ CAR:{n:'Panthers', c:'NFC',d:'South',win: 7.5,r25:'8-9',   f:[70,68,76,78,60,66,68,68,74,68,68,56,62]},
+ NO :{n:'Saints',   c:'NFC',d:'South',win: 7.5,r25:'6-11',  f:[66,70,68,70,66,68,62,68,70,66,64,64,62]},
+ TB :{n:'Buccaneers',c:'NFC',d:'South',win:8.5,r25:'8-9',   f:[78,82,74,72,72,66,68,70,78,80,74,68,68]},
+
+ ARI:{n:'Cardinals',c:'NFC',d:'West', win: 4.5,r25:'3-14',  f:[54,62,68,58,58,56,58,60,62,62,54,62,52]},
+ LAR:{n:'Rams',     c:'NFC',d:'West', win:11.5,r25:'12-5',  f:[88,88,76,82,96,80,82,72,92,88,84,72,80]},
+ SF :{n:'49ers',    c:'NFC',d:'West', win:10.5,r25:'12-5',  f:[84,78,84,76,84,76,80,68,88,84,78,66,74]},
+ SEA:{n:'Seahawks', c:'NFC',d:'West', win:10.5,r25:'14-3',  f:[84,84,74,74,86,88,84,78,88,82,86,82,82]}
+};
+const KEYS = Object.keys(TEAMS);
+
+/* Exact 2026 schedule: for each host, the list of visiting teams.
+   Sourced from the published 2026 opponent set. 272 games total. */
+const HOME = {
+ BUF:['NE','MIA','NYJ','KC','LAC','BAL','CHI','DET'],
+ MIA:['BUF','NE','NYJ','KC','LAC','CIN','CHI','DET'],
+ NE :['BUF','MIA','NYJ','DEN','LV','PIT','MIN','GB'],
+ NYJ:['NE','MIA','BUF','DEN','LV','CLE','MIN','GB'],
+ BAL:['CIN','CLE','PIT','JAX','TEN','LAC','NO','TB'],
+ CIN:['BAL','CLE','PIT','JAX','TEN','KC','NO','TB'],
+ CLE:['PIT','CIN','BAL','HOU','IND','LV','ATL','CAR'],
+ PIT:['BAL','CIN','CLE','HOU','IND','DEN','ATL','CAR'],
+ HOU:['IND','JAX','TEN','BAL','CIN','BUF','DAL','NYG'],
+ IND:['HOU','JAX','TEN','BAL','CIN','MIA','DAL','NYG'],
+ JAX:['HOU','IND','TEN','CLE','PIT','NE','WAS','PHI'],
+ TEN:['HOU','IND','JAX','CLE','PIT','NYJ','WAS','PHI'],
+ DEN:['KC','LAC','LV','BUF','MIA','JAX','SEA','LAR'],
+ KC :['DEN','LAC','LV','NE','NYJ','IND','SF','ARI'],
+ LV :['KC','LAC','DEN','BUF','MIA','TEN','LAR','SEA'],
+ LAC:['DEN','KC','LV','NE','NYJ','HOU','ARI','SF'],
+ DAL:['NYG','PHI','WAS','ARI','SF','TB','JAX','TEN','BAL'],
+ NYG:['WAS','DAL','PHI','ARI','SF','NO','JAX','TEN','CLE'],
+ PHI:['NYG','DAL','WAS','LAR','SEA','CAR','HOU','IND','PIT'],
+ WAS:['DAL','PHI','NYG','LAR','SEA','ATL','HOU','IND','CIN'],
+ CHI:['DET','GB','MIN','NO','TB','PHI','NE','NYJ','JAX'],
+ DET:['CHI','GB','MIN','NO','TB','NYG','NE','NYJ','TEN'],
+ GB :['CHI','DET','MIN','ATL','CAR','DAL','BUF','MIA','HOU'],
+ MIN:['CHI','DET','GB','ATL','CAR','WAS','BUF','MIA','IND'],
+ ATL:['CAR','NO','TB','CHI','DET','SF','BAL','CIN','KC'],
+ CAR:['ATL','NO','TB','CHI','DET','SEA','BAL','CIN','DEN'],
+ NO :['ATL','TB','CAR','GB','MIN','ARI','CLE','PIT','LV'],
+ TB :['ATL','CAR','NO','GB','MIN','LAR','CLE','PIT','LAC'],
+ ARI:['SF','LAR','SEA','PHI','WAS','DET','DEN','LV','NYJ'],
+ LAR:['SF','ARI','SEA','DAL','NYG','GB','KC','LAC','BUF'],
+ SF :['ARI','LAR','SEA','PHI','WAS','MIN','DEN','LV','MIA'],
+ SEA:['LAR','ARI','SF','DAL','NYG','CHI','KC','LAC','NE']
+};
+
+/* Build flat game list: {h, a, div} */
+const GAMES = [];
+for (const h in HOME) for (const a of HOME[h])
+  GAMES.push({h, a, div: TEAMS[h].d === TEAMS[a].d && TEAMS[h].c === TEAMS[a].c});
+
+/* integrity check */
+(function(){
+  const cnt = {}; KEYS.forEach(k => cnt[k] = 0);
+  GAMES.forEach(g => { cnt[g.h]++; cnt[g.a]++; });
+  const bad = KEYS.filter(k => cnt[k] !== 17);
+  console.log('games:', GAMES.length, '| teams not at 17:', bad.length ? bad : 'none');
+})();
+
+const DIVS = {};
+KEYS.forEach(k => { const d = TEAMS[k].c + ' ' + TEAMS[k].d; (DIVS[d] = DIVS[d] || []).push(k); });
+
+/* ==================================================================
+   MODEL
+   ================================================================== */
+/* Recalibrated 2026-10-15 against nflverse results + closing lines, 1999-2026.
+   Every value below is measured, not assumed; see RECALIBRATION note at end of file. */
+const LEAGUE_PPG   = 23.0;   // pts/team/game — measured 23.32 (2026, n=79), 23.0 (2023-26)
+const DRIVES       = 11.2;   // scoring possessions per team
+const BASE_TD      = 0.220;  // league-average drive → TD
+const BASE_FG      = 0.145;  // league-average drive → FG
+const TD_VAL       = 6.96;   // TD + conversion, expected
+const MARGIN_SD    = 12.64;  // SD of (result − closing spread), 2023-25, n=816. WAS 13.5 (2007-12 era value).
+                             // Use for MARGIN questions: simulating a result, covering a spread.
+/* WP_SD is DERIVED from WP_B, not rounded — see note below. Declared after WP_B. */
+const WP_SD_NOTE   = 11.04;  // Effective SD for WIN PROBABILITY only. Fitted probit on 5,022 games
+                             // (2007-26): P(home) = Φ(-0.0228 + 0.09055·spread). Steeper than MARGIN_SD
+                             // because NFL margins pile up on 3 (14.5% of games) and 7 (8.9%), not
+                             // smoothly. Beat every fixed-SD normal on leave-one-season-out Brier
+                             // (0.20906 vs 0.20980). DO NOT substitute MARGIN_SD here.
+const HFA_MEASURED = 2.05;   // mean home margin 2023-25 = +2.21 (SE 0.44); market prices ~1.55.
+                             // Gap is 1.5σ — real engine input, NOT a betting edge.
+/* RETRACTED: scaling sigma by the game total. Residual SD across total buckets runs
+   12.87-13.60 with no trend (n=5,022), so sigma is flat. Earlier calls that scaled it were wrong. */
+const WP_A = -0.0228, WP_B = 0.09055;
+/* FIXED 2026-11-01: WP_SD was hardcoded as the rounded 11.04 while the curve used
+   WP_B = 0.09055, whose reciprocal is 11.04363. The live path divides by WP_SD and
+   the pregame path multiplies by WP_B, so the two disagreed in the 4th decimal
+   (81.14% vs 81.13% at spread 10) — small, but the live model is supposed to
+   reproduce pregame EXACTLY at f=1, by construction. Deriving it removes the gap.
+   cfb2026_engine.html already did this correctly (var WP_SD = 1 / WP_B). */
+const WP_SD = 1 / WP_B;      // 11.04363
+/* Spread → P(home win). This is the conversion to use for every stated probability. */
+function spreadToWP(spread){
+  const z = WP_A + WP_B * spread;
+  const s = Math.sign(z), x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const e = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return 0.5 * (1 + s * e);
+}
+
+/* ============================================================================
+   ADDED 2026-11-01 — three corrections, all measured, from the 10/31-11/01 run
+   ============================================================================ */
+
+/* (1) CURVE VALIDATION. spreadToWP was checked against the observed home win
+   rate at every exact spread with n>=60, 2015+ (17 values, 2,107 games):
+       mean signed bias  -0.531 pts
+       RMS miss           3.95 pts
+       cells beyond 2 sigma: 0   (expected ~0.8 by chance)
+       Bonferroni threshold for 17 tests: |sigma| > 2.97
+   Closest-watched cell, spread exactly +3 (n=253): observed 60.28% +-3.08,
+   fitted 59.83% -> 0.15 sigma. The curve is calibrated, not merely fitted.
+   NOTHING here licenses a per-spread adjustment: no cell survives correction. */
+
+/* (2) MONEYLINE BAND RULE — ported from cfb2026_engine.html for symmetry.
+   Below ML_BAND, sigma = spread/invPhi(p) is unstable (at spread 1 it implies
+   ~20 vs the measured 12.64), so read probability off the vig-free moneyline
+   instead of deriving it. At or above the band, prefer the fitted curve: it
+   rests on 5,022 games rather than one book's vig allocation. */
+const ML_BAND = 10;
+function devigML(favML, dogML){           // American odds -> favourite's fair prob
+  const f = -favML / (-favML + 100), d = 100 / (dogML + 100);
+  return f / (f + d);
+}
+function pickInstrument(spread, favML, dogML){
+  const useML = Math.abs(spread) < ML_BAND && favML != null && dogML != null;
+  const p = useML ? devigML(favML, dogML) : spreadToWP(Math.abs(spread));
+  return { p, instrument: useML ? 'vig-free moneyline' : 'fitted curve' };
+}
+
+/* (3) KEY NUMBERS — NFL margins are NOT normal. Measured, n=3,135 (2015+),
+   observed share of games at each |margin| vs a normal(0, MARGIN_SD):
+       |3|  14.93%  vs  6.14%   = 2.43x   SPIKE
+       |7|   8.74%  vs  5.41%   = 1.61x   SPIKE
+       |14|  5.14%  vs  3.42%   = 1.50x   SPIKE
+       |17|  3.54%  vs  2.56%   = 1.39x   SPIKE
+       |21|  2.20%  vs  1.59%   = 1.39x   SPIKE
+       |6|   7.08%  vs  5.64%   = 1.26x   SPIKE
+       |1|   4.40%  vs  6.29%   = 0.70x   depleted
+       |2|   4.59%  vs  6.23%   = 0.74x   depleted
+       |5|   4.40%  vs  5.84%   = 0.75x   depleted
+       |4|   4.63%  vs  6.00%   = 0.77x   depleted
+       |13|  2.01%  vs  3.72%   = 0.54x   depleted
+   40.61% of all NFL games land on {3,6,7,10,14}. This is WHY MARGIN_SD and
+   WP_SD had to be separated — that separation is now independently confirmed.
+   It does NOT affect win probability (validated above); it affects MARGIN
+   questions only, where the normal must no longer be used. */
+const KEY_SPIKE = {1:0.70, 2:0.74, 3:2.43, 4:0.77, 5:0.75, 6:1.26, 7:1.61,
+                   8:0.83, 10:1.02, 13:0.54, 14:1.50, 17:1.39, 21:1.39};
+
+/* Empirical margin buckets, favourite's perspective, by spread band.
+   Disjoint and summing to exactly 1 (asserted at build time). Use these for any
+   margin statement instead of integrating the normal.
+   NOTE: an earlier pass used inclusive endpoints on both sides and double-counted
+   margins of 3/7/10/17, summing to 118.8%. These are the corrected figures. */
+const MARGIN_BUCKETS_NFL = {
+  '0-3.5':   {n:1182, b:{'loses':0.4492,'1-3':0.1430,'4-7':0.1447,'8-10':0.0584,'11-13':0.0398,'14-17':0.0668,'18-24':0.0550,'25+':0.0431}},
+  '3.5-7.5': {n:1246, b:{'loses':0.3258,'1-3':0.1324,'4-7':0.1645,'8-10':0.0819,'11-13':0.0345,'14-17':0.0891,'18-24':0.1035,'25+':0.0682}},
+  '7.5-11':  {n:478,  b:{'loses':0.2238,'1-3':0.1234,'4-7':0.1674,'8-10':0.0711,'11-13':0.0439,'14-17':0.1276,'18-24':0.1360,'25+':0.1067}},
+  '11-15':   {n:185,  b:{'loses':0.1405,'1-3':0.1135,'4-7':0.1027,'8-10':0.0486,'11-13':0.0757,'14-17':0.1514,'18-24':0.1297,'25+':0.2378}}
+};
+function marginBuckets(spread){
+  const a = Math.abs(spread);
+  const k = a < 3.5 ? '0-3.5' : a < 7.5 ? '3.5-7.5' : a < 11 ? '7.5-11' : '11-15';
+  return MARGIN_BUCKETS_NFL[k];
+}
+/* Systematic direction of the normal's error, every band, both leagues:
+   it UNDERSTATES 'fav by 1-3' by +4.2 to +4.9 pts and 'fav by 4-7' by up to
+   +4.7, and OVERSTATES 'fav by 11-13' by -2.8 to -4.8. The 3-and-7 spikes pull
+   mass out of the 11-13 dead zone. Band 11-15 is thin (n=185) — widen before
+   leaning on its tails. */
+
+/* ============================================================================
+   ADDED 2026-11-02 — the live model is no longer unvalidated.
+   ============================================================================
+   This was the standing gap: the live path had never been tested out of sample.
+   Closed using 2026 play-by-play game states (states never used to fit anything):
+       869 state snapshots, 79 games, 11 clock checkpoints per game
+       Brier 0.1767   vs 0.2468 for always-50%   vs 0.2462 for always-base-rate
+   So the live model IS informative. But it was badly MISCALIBRATED, one way:
+
+       stated band   n     stated   actual     gap
+         0- 10%     104      2.7%     6.7%    +4.1
+        10- 20%      59     15.0%    22.0%    +7.1
+        20- 30%      49     24.6%    30.6%    +6.0
+        70- 80%      84     76.2%    57.1%   -19.1   <-- worst
+        80- 90%      82     85.8%    76.8%    -9.0
+        90-101%     191     97.1%    89.5%    -7.5
+
+   Overconfident at BOTH extremes: favourites priced 70-100% won less than
+   stated, dogs priced 10-30% won more. The remaining-game distribution was too
+   narrow, i.e. sigma_rem = WP_SD*sqrt(f) shrinks too fast. Plausible mechanism:
+   a trailing team changes how it plays (four-down territory, clock management,
+   onside kicks), so remaining-game variance does not scale with clock the way a
+   homogeneous scoring process would. */
+
+/* THE FIX — fitted under tune-then-test, never in sample.
+   Tuned k on 2026 weeks 1-2 (n=352), FROZE it, applied once to weeks 3-5 (n=517):
+       best k on TUNE = 1.64
+       TEST Brier k=1.00 (old engine) 0.1815
+       TEST Brier k=1.64 (fitted)     0.1766   -> +0.0049 OUT OF SAMPLE
+   Calibration on TEST, worst band (70-80%): gap -20.6 -> -3.3.
+   Retroactively on my 8 live calls of 11/01: Brier 0.2366 -> 0.2309 (+0.0057),
+   calibration gap -5.6 -> +1.0, and it FLIPS NO PICKS — it only widens the
+   uncertainty, which is precisely what the two 75%/73% misses punished. */
+/* ===========================================================================
+   2026-11-08 — RE-FIT on 24,323 live states (was 869). Three changes, all
+   measured, and one of them is the most actionable finding yet: the live model
+   is overconfident specifically at a SEVEN-POINT lead.
+   =========================================================================== */
+
+/* (A) LIVE_K re-fitted. The 11/02 value of 1.64 came from 79 games (2026 wks
+   1-5), and I flagged then that "the point estimate will move with more data".
+   It did. Downloaded nflverse play-by-play for 2019-2025 (342,249 plays,
+   1,871 games), built 24,323 live-state snapshots at 13 clock checkpoints,
+   tuned on 2019-23 (n=17,251), FROZE, one shot at 2024-25 (n=7,072):
+       TEST Brier k=1.00  0.1494
+       TEST Brier k=1.64  0.1468   <- shipped on 11/02
+       TEST Brier k=1.50  0.1465   <- re-fitted, SHIPPED NOW
+   Gain over k=1.00: +0.0029. Gain over the shipped 1.64: +0.0003.
+   Calibration in the worst band (70-80%) improves from +7.9 to +4.9.
+   1.64 was in the right region; 1.50 is the better estimate on 28x the data. */
+/* ============================================================================
+   (11/15) LIVE_K IS NOW TIME-VARYING, AND THE OLD CONSTANT WAS A BUG.
+
+       liveK(f) = LIVE_K0 + LIVE_K1 * (1 - f)   =  1.00 + 0.825*(1-f)
+       f=1.00 (pregame) 1.000 | f=0.875 (Q1) 1.103 | f=0.625 (Q2) 1.309
+       f=0.375 (Q3)     1.516 | f=0.125 (Q4) 1.722 | f=0.033 (2min) 1.798
+
+   The old constant 1.50 was fitted to minimise Brier across ALL live snapshots,
+   which made it a compromise: too much inflation early, not enough late. Applied
+   uniformly it also broke the pregame anchor. A note further down this file used
+   to say that break was "intended" because "pregame and live answer different
+   questions and no longer have to agree." THAT REASONING WAS WRONG and the data
+   says so. At f=1 with 0-0 the game has not started; the live path and the
+   pregame curve describe the SAME information state and must agree. Measured:
+
+       home line   pregame curve   live at f=1, K=1.50   live at f=1, K0=1.00
+          -3           38.4%              45.0%                 43.0%
+          -7           25.6%              35.7%                 29.5%
+         -10           17.7%              29.2%                 20.9%
+
+   Eleven and a half points apart on the same game state at a -10 line. That is
+   an internal inconsistency, not two questions. (The residual 3.2 pts at K0=1.00
+   is the possession term, which is legitimately there.) The CFB engine has
+   enforced this anchor from the start and regression-tests it; this engine never
+   did, and the cost showed up exactly where the anchor is nearly binding:
+
+   THE DEFECT IT FIXES — Q1 underconfidence, replicated on a holdout season:
+       2021-25   Q1 60-70% band: predicted 64.5%, actual 69.7%   +5.2  z +4.83
+       2026      Q1 60-70% band: predicted 64.4%, actual 72.0%   +7.6  z +2.45
+   Same sign, larger in the holdout. With a uniform K=1.50 the model in Q1 sits
+   at roughly 63% of its own pregame z, so it is structurally timid there.
+
+   CALIBRATION, |error| in points, 2021-26, constant 1.50 -> K(f):
+       Q1  60-70%  (n 2,409)   5.2 -> 0.7        Q4  70-80%  (n   754)  3.6 -> 1.1
+       Q1  80-90%  (n   617)   4.4 -> 1.6        Q4  80-90%  (n   947)  3.8 -> 0.9
+       Q1  90-100% (n   115)   6.5 -> 2.6        Q4  90-100% (n 5,326)  1.6 -> 0.7
+       Q2  70-80%  (n 1,811)   3.0 -> 0.6        Q3  (all four bands)   unchanged
+       Q2  80-90%  (n 1,530)   3.2 -> 0.7
+       costs: Q4 60-70% 0.0 -> 1.6, Q2 90-100% 0.5 -> 1.0. Small, and worth it.
+   It fixes BOTH ends at once, which neither the sigma exponent nor the variance
+   floor could do — those shift the curve, this one rotates it.
+
+   OUT OF SAMPLE (fit 2021-25, one frozen shot at 2026 weeks 1-10, n=2,967):
+       constant 1.50   Brier 0.15888
+       K(f)            Brier 0.15823      +0.00065   SE 0.00039   z +1.46
+   Leave-one-season-out: 2021 -2.07 | 2022 +1.93 | 2023 +3.93 | 2024 +4.08
+                         2025 +1.88 | 2026 +1.46       hurt in 1 of 6
+
+   HONEST ACCOUNTING OF THE EVIDENCE. The clean-holdout z is +1.46, BELOW the
+   bar I have been holding other changes to. I am shipping it anyway, and the
+   reason is that the primary justification is a correctness fix, not a tuning
+   gain: the engine was returning two different answers for one game state. The
+   Brier evidence is confirmatory (positive in 5 of 6 seasons) rather than
+   decisive, and 2026 is only half a season, so the test is underpowered. If
+   this reverses with more weeks, the anchor argument still stands and K0 should
+   stay at 1.00 while K1 is re-fitted.
+   RESOLVED 11/16 — it did not reverse, it strengthened. With week 10 complete
+   (149 games, 3,237 snapshots) the gain is +0.00087 at z +2.04, and K1 re-fits
+   to 0.825 on 2021-25 and on 2026 independently. The clean-holdout number now
+   clears 2.0 by itself, so this no longer rests on the anchor argument alone.
+   One caveat on the comparison: the old 1.50 was fitted on 11/08 partly using
+   2026 weeks 1-5, so it has seen half of this test set. That biases the test
+   TOWARD the incumbent, which makes the measured gain conservative.
+   K0 is CONSTRAINED to 1.00 rather than fitted. Unconstrained the fit wanted
+   K0=1.05, K1=0.75, worth +0.00002 on train — the constraint is free, and it
+   buys an exactly-anchored engine, so it is not a free parameter. */
+const LIVE_K0 = 1.00;       // sigma multiplier at f=1. DO NOT move off 1: it is the anchor.
+const LIVE_K1 = 0.825;      // how fast inflation grows as the clock runs down.
+function liveKf(f){ return LIVE_K0 + LIVE_K1 * (1 - f); }
+const LIVE_K = 1.50;        // RETAINED for the archived scorecards below, which
+                            // were computed under it. Not used by liveWP anymore.
+
+/* (B) THE SEVEN-POINT CLIFF — the model's largest systematic error.
+   Comparing the parametric model against the observed leader win rate, cell by
+   cell, the model is within ~4 pts everywhere EXCEPT at a lead of exactly 7:
+       lead 7, 2-5 min left:  model 92.7%  observed 84.7%  (n=311)  +7.9
+       lead 7, 5-10 min:      model 86.0%  observed 81.7%  (n=325)  +4.3
+       lead 7, 10-15 min:     model 80.7%  observed 75.7%  (n=183)  +5.1
+   The neighbouring leads expose the mechanism. At 5-10 minutes left:
+       lead 6 -> 87.3%   lead 7 -> 81.7%   lead 8 -> 90.9%
+   A 7-point lead is WORSE than a 6-point lead and far worse than 8, because
+   down 7 the trailing team ties with a touchdown and a kick, while down 8 it
+   needs a two-point conversion. That is a discontinuity at a key number, and a
+   smooth normal on the current margin cannot represent it — which is precisely
+   why the model overshoots there. Same root cause as the measured margin spikes
+   (|3| 2.43x, |7| 1.61x): KEY NUMBERS matter for win probability too, not just
+   for margin. The MARGIN_SD / WP_SD split handled the pregame side of this; the
+   live side needed the table below. */
+
+/* (C) EMPIRICAL LATE-GAME BASE RATES — method ported from the CFB engine, where
+   it beat the model on UCLA/Minnesota. Observed leader win rate by (lead, time
+   remaining), 2019-2025 regular season. PREFER THIS over the parametric model
+   whenever a live state falls inside it; the model is the fallback for states
+   the table does not cover. Each row: [lead, minSecLeft, maxSecLeft, n, rate] */
+const LATE_BASE_NFL = [
+  [ 3,  120,  300,  371, 0.7102], [ 3,  300,  600,  349, 0.6476],
+  [ 3,  600,  900,  195, 0.6103], [ 3,  900, 1500,  582, 0.5988],
+  [ 4,  120,  300,  194, 0.7500], [ 4,  300,  600,  210, 0.6905],
+  [ 4,  600,  900,  132, 0.7121], [ 4,  900, 1500,  446, 0.6984],
+  [ 6,  120,  300,  153, 0.8562], [ 6,  300,  600,  157, 0.8726],
+  [ 6,  600,  900,   81, 0.7778], [ 6,  900, 1500,  264, 0.7273],
+  [ 7,  120,  300,  311, 0.8473], [ 7,  300,  600,  325, 0.8169],
+  [ 7,  600,  900,  183, 0.7568], [ 7,  900, 1500,  510, 0.7618],
+  [ 8,  120,  300,  170, 0.9353], [ 8,  300,  600,  153, 0.9085],
+  [ 8,  600,  900,   85, 0.8941], [ 8,  900, 1500,  201, 0.8259],
+  [10,  120,  300,  230, 0.9609], [10,  300,  600,  295, 0.9119],
+  [10,  600,  900,  134, 0.8731], [10,  900, 1500,  438, 0.8322],
+  [14,  120,  300,  186, 1.0000], [14,  300,  600,  208, 0.9688],
+  [14,  600,  900,  119, 0.9328], [14,  900, 1500,  359, 0.9025],
+  [17,  120,  300,  141, 1.0000], [17,  300,  600,  124, 1.0000],
+  [17,  600,  900,   70, 0.9643], [17,  900, 1500,  227, 0.9648],
+  [21,  120,  300,   94, 1.0000], [21,  300,  600,   91, 1.0000],
+  [21,  900, 1500,  132, 0.9773]
+];
+/* ============================================================================
+   (11/25) DATA REFRESH AND RE-VALIDATION. Nothing changed in the model. That is
+   the result, not an absence of one.
+
+   NEW DATA. nflverse 2026 went from 149 games to 163: week 10 completed and
+   week 11 arrived. nflverse weeks map to dates as week 10 = 11/12-11/16 and
+   week 11 = 11/19-11/23, so this refresh contains exactly the games I called on
+   11/19 and 11/22.
+
+   SCORECARD AUDIT — all eight calls verified against the authoritative feed.
+   Until now those outcomes came from my own lookups at the time. The pbp now
+   carries them, so I checked every one rather than trusting the entry:
+
+       HOU 86.6% W   recorded 26-3    pbp home margin +23   match
+       DET 69.0% W   recorded 31-21   pbp +10               match
+       DEN 82.3% W   recorded 38-24   pbp +14               match
+       SF  60.8% W   recorded 35-10   pbp +25               match
+       LAC 60.5% L   recorded 27-24   pbp -3                match
+       JAX 69.0% L   recorded 23-18   pbp +5                match
+       CAR 65.3% W   recorded 35-33   pbp +2                match   (live)
+       PHI 72.1% W   recorded 19-16   pbp +3                match   (live)
+
+   8 of 8. The record stands as written: NFL pregame 24-11, live 12-4. This is
+   the audit the 11/11 carried-forward-record bug earned, and it is cheap to run
+   now that the games are in the feed, so run it every refresh.
+
+   CONSTANTS RE-MEASURED ON THE FRESH GAMES — all four hold:
+
+     pregame curve  Phi(-0.0228 + 0.09055*spread) on 162 scored 2026 games:
+       pick accuracy 68.5%, Brier 0.2089, every spread-band calibration gap
+       inside +-3.6 points with |z| < 0.5. No refit indicated.
+
+     LINE_DECAY_G = 0.90   2026, all snapshots: 0.15118 -> 0.15099, z +2.98
+       (it read z +4.71 on the smaller sample; weaker, same sign, still clear).
+
+     VAR_FLOOR for NFL    re-REJECTED for the third time. Every C from 0.02 to
+       0.05 is negative on 2026 (z -0.64 to -1.48), and the proper protocol —
+       best C on 2021-25, one shot at 2026 — gives z -0.64. It remains a CFB-only
+       constant. That is now ten measured divergences between these two leagues.
+
+     LIVE_K1 = 0.825      re-fit with K0 PINNED AT 1.00, because K0 is the
+       pregame anchor and not a free parameter. Best K1 on 2021-25 is now 0.800,
+       with a fit Brier identical to 0.825 at five decimals; on the 2026 holdout
+       the refit beats the shipped value by +0.000006, z +0.30. Keep 0.825 —
+       fourth independent confirmation. Note an UNCONSTRAINED fit prefers
+       K0=1.05, i.e. it offers to break the pregame anchor by 5% to buy 0.0001
+       Brier. That is precisely the trade the 11/16 anchor bug taught me to
+       refuse, so the scan pins K0 and only K1 is fitted.
+       Leave-one-season-out, shipped shape vs the flat pre-11/16 shape:
+         2021 +4.41 | 2022 +8.52 | 2023 +3.88 | 2024 +0.83 | 2025 +6.16 | 2026 +3.48
+       Hurt in 0 of 6 seasons.
+
+   RATINGS REFRESHED. The data path is now stamped through week 11 (DATA_WEEK).
+   Stage-2 coefficients and the probit are UNCHANGED, as they must be: they are
+   fitted on 2021-23 only and frozen, and no 2021-23 game changed. Only the team
+   ratings and the HFA term moved. The rating list is also markedly more
+   plausible than yesterday's: JAX +6.96, BUF +6.79, SF +6.38, KC +5.02, LA
+   +5.00 at the top; ARI -7.40, TEN -6.56, NYJ -5.93 at the bottom.
+
+   WHAT I DID NOT DO. I did not re-tune the hyperparameters on the new games.
+   They were selected on 2021-23 and frozen on purpose; re-tuning them every time
+   a week lands would convert the holdout into training data one week at a time,
+   which is the slow version of the mistake I made on 11/08. The refresh moves
+   the ratings, never the constants, unless a constant fails re-measurement — and
+   none did. */
+
+/* ============================================================================
+   (11/25) REQUIRED PRE-CALL CHECK — THE WEEKLY INJURY REPORT IS NOT THE
+   AVAILABILITY LIST. I got this wrong today and it is the second time a
+   pre-call input has burned me, so it goes in the engine as a step, not a
+   resolution.
+
+   WHAT HAPPENED. Asked for Packers at Rams on 11/25, I pulled the final injury
+   report, read it carefully, reported it in detail, and stated the Rams were
+   missing two interior offensive linemen and a tight end. Cam then told me Puka
+   Nacua was out. He was right, and worse than I had any idea:
+
+       Puka Nacua       WR  IR, out for the season   (MCL, injured 11/5-11/9,
+                            placed on IR 11/12, surgery 11/17, plus a 3-game
+                            personal-conduct suspension announced 11/19)
+       Davante Adams    WR  IR since 10/19, ruptured hamstring tendon
+       Jordan Whittington WR IR since 11/10, back
+
+   The Rams' top THREE receivers. Also on IR and absent from the report I read:
+   K Blake Grupe (torn ACL), NT Poona Ford, CB Jaylen Watson, OL Dylan McMahon,
+   OL Justin Dedich.
+
+   WHY MY CHECK MISSED ALL OF IT, which is the part that matters. Players on
+   injured reserve DO NOT APPEAR on the weekly NFL injury report. The report
+   lists the active roster's game-status designations — out, doubtful,
+   questionable — for players who could conceivably play. A man on IR is not a
+   game-status question, so he is simply absent from the document. My sweep read
+   that document and nothing else, so it was structurally incapable of seeing a
+   season-ending absence. It was not a timing problem and not a late scratch:
+   Nacua had been on IR for 13 days and Adams for 37.
+
+   This is a nastier failure mode than the late scratch I was actually guarding
+   against. A late scratch makes my number stale by minutes; an unseen IR list
+   makes it wrong about who is on the field at all, and it fails SILENTLY —
+   "nobody out" read as good news when it meant "I looked in the wrong place".
+
+   THE CHECK, from now on, before any call:
+     1. Weekly injury report — out / doubtful / questionable. (What I did.)
+     2. INJURED RESERVE AND SEASON-ENDING LISTS for both teams, separately.
+        A full team injury page keyed on IR status, not the game-status report.
+     3. Suspensions. Also absent from the injury report by construction.
+     4. For every name found, ask when it happened. A months-old absence is
+        fully priced and changes nothing; a scratch from today may not be.
+     5. Only then quote a number, and say which of these were checked.
+
+   DOES IT CHANGE TODAY'S NUMBER? No, and the reason is the discipline, not
+   luck. Every one of these absences has been public for 13 to 37 days. The
+   market's Rams -2.5 was set by people who all knew, so the vig-free moneyline
+   of Rams 55.7% already contains them. The call stands unchanged. What changed
+   is my CONFIDENCE IN MY OWN REASONING, which was the real damage: I had told
+   Cam the market/data gap was explained by the Rams' line injuries and Parsons'
+   return, and I was arguing from an availability picture I had not actually
+   established. Being accidentally right about the number does not make the
+   reasoning sound, and the number only survived because I had deferred to the
+   market rather than overriding it.
+
+   THE LESSON, stated so it generalises: "no news on the injury report" is not
+   evidence of availability. It is evidence about one document. Absence of a
+   designation and absence of the player are different facts, and the report I
+   was reading cannot distinguish them. Check the roster status, not the
+   status report. */
+
+/* ============================================================================
+   (11/26) SCORECARD — GB at LA, and the first live head-to-head between the two
+   instruments.
+
+   RESULT, from the pbp rather than my own lookup: Rams 26, Packers 13. Home
+   margin +13, so the Rams won and covered -2.5 comfortably.
+
+     my call (market instrument, vig-free moneyline)   Rams 55.7%  WIN  Brier 0.1960
+     data instrument (quoted as a cross-check only)    Rams 68.6%  WIN  Brier 0.0986
+
+   Season: NFL pregame 25-11, live 12-4.
+   PROVENANCE: itemised in this file pregame 16-9, live 9-3. Carried from earlier
+   conversations and not auditable here: pregame 9-2 [CARRIED, unverified], live
+   3-1 [CARRIED, unverified]. UNSCORED: none.
+
+   THE DATA PATH BEAT THE MARKET ON THIS GAME BY 0.0974 BRIER. That is n=1 and it
+   means nothing. I am recording it because the temptation to quietly not record
+   it is exactly how a record rots, and because the opposite temptation — to now
+   start trusting the data path more — is the error the 11/24 holdout exists to
+   prevent: market better by 0.0156 Brier, z -4.11 on n=691. A single game cannot
+   move a z of -4.11 and I will not let it. The running tally for the data
+   instrument is 1-0 with one game of evidence; it needs dozens before it says
+   anything, and the policy stays what the holdout set: use the line when there
+   is one.
+
+   WHAT THE GAME SAYS ABOUT WHY THEY DISAGREED, which is more interesting than
+   who won. On 11/25 I traced the 12.9-point gap to recency: both teams were on
+   bye in week 11, so the most recent evidence was LA +28 at Arizona and GB -20
+   at home to Minnesota, and the last ~27 games carry 25% of the total weight
+   under the 64-game half-life. I flagged that the +28 came against the worst
+   team in my own ratings (ARI -7.25) and was therefore probably inflated. The
+   Rams then won by 13 against a healthy-ish Green Bay while still missing their
+   top three receivers (Nacua, Adams, Whittington, all on IR). So on this
+   occasion the recency-heavy read was picking up something real rather than
+   overreacting to a soft opponent. ONE game cannot distinguish those two
+   stories, which is the whole point: the explanation I gave on 11/25 was a
+   hypothesis and it remains one.
+
+   RATINGS REFRESHED. 163 -> 165 games (GB at LA, and CHI 39 at DET 35 from
+   today). Stamped week 12, and the stamp now says PARTIAL plus the game count,
+   because week 12 has 2 of ~13 games in and "through week 12" would otherwise
+   overstate what the ratings know. LA +5.00 -> +5.74 after the win; CHI enters
+   the top ten at +3.73 after beating Detroit. Stage-2 and the probit are
+   UNCHANGED for the second refresh running, as they must be — fitted on 2021-23
+   and frozen.
+
+   NO CONSTANT RE-MEASUREMENT THIS TIME, DELIBERATELY. Two new games carry no
+   statistical content for LINE_DECAY_G, VAR_FLOOR or LIVE_K1. Re-running those
+   tests today would produce numbers that move only by noise, and reporting that
+   movement as "re-validated" would be theatre. They were re-measured on 11/25
+   against 14 new games and all held; the next honest re-measurement is when a
+   full week lands. Saying "nothing to measure yet" is the correct output. */
+
+/* ============================================================================
+   (11/27) SCORECARD AND REFRESH.
+
+   KC at BUF, Thanksgiving night: Bills 13, Chiefs 10. Home margin +3.
+     my call (market instrument, vig-free ML median of 3 books)  Bills 57.4%  WIN  Brier 0.1815
+     data instrument (cross-check only)                          Bills 55.8%  WIN  Brier 0.1954
+
+   Season: NFL pregame 26-11, live 12-4.
+   PROVENANCE: itemised in this file pregame 17-9, live 9-3. Carried from earlier
+   conversations, not auditable here: pregame 9-2 [CARRIED, unverified], live 3-1
+   [CARRIED, unverified]. UNSCORED: none.
+
+   DATA-vs-MARKET HEAD-TO-HEAD IS NOW 1-1 OVER TWO GAMES:
+     11/25  GB at LA   data better by 0.0974
+     11/26  KC at BUF  market better by 0.0139
+   Net over two games the data path is ahead, and that is still worth exactly
+   nothing: n=2 against a holdout of n=691 where the market wins at z -4.11. I
+   am recording the tally only so it cannot be quietly curated later. The policy
+   does not move until the sample is large enough to move it, which it will not
+   be for months.
+
+   WORTH NOTING ON THE BAND RULE. Both these games were priced at -2.5 and the
+   rule behaved differently in each:
+     GB at LA   fitted curve 58.1%   vig-free ML 55.7%   gap 2.3 pts
+     KC at BUF  fitted curve 58.1%   vig-free ML 57.4%   gap 0.6 pts
+   Identical spread, different moneyline. The curve cannot see that distinction
+   and would have quoted 58.1% twice. On the first game it would have been 2.3
+   points too confident on a side that won anyway; the point is that the
+   information was there and only the moneyline carried it. ML_BAND = 10 earns
+   its place on games like these, which are the most common kind.
+
+   RATINGS: 165 -> 167 games (KC at BUF, PHI 39 at DAL 38). Week 12 now 4 of ~13
+   games; DATA_LASTFULL stays 11. Stage-2 and probit UNCHANGED for the third
+   refresh running. Margin HFA +0.842 -> +0.797, still well under the +2.06
+   five-year baseline and still not an inversion.
+
+   NO CONSTANT RE-MEASUREMENT. Two new games again. Same reasoning as 11/26:
+   re-running LINE_DECAY_G, VAR_FLOOR or LIVE_K1 against two games would report
+   noise as validation. Next honest check is when week 12 completes. */
+
+/* ============================================================================
+   (11/28) REFRESH. No NFL call was outstanding; the one new game, DEN at PIT
+   (Pittsburgh by 22), was not one I priced.
+
+   RATINGS: 167 -> 168 games. Week 12 now 5 of ~13; DATA_LASTFULL stays 11.
+   Stage-2 and probit UNCHANGED for the FOURTH refresh running — fitted on
+   2021-23 and frozen, and no 2021-23 game has changed, so this is the expected
+   result rather than a finding. Margin HFA +0.797 -> +1.079, drifting back
+   toward the +2.06 five-year baseline and further from the "inversion" I briefly
+   recorded on 11/24. That note has now been wrong for four straight days, which
+   is the correct outcome for a claim I hedged as not established.
+
+   THE STALENESS REFUSAL (full reasoning in the CFB engine) is installed here
+   too, and NFL currently passes it: newest game 2026-11-27, one day old, so the
+   data path runs normally. It is in both engines on purpose. The CFB feed is the
+   one that broke this week, but nothing makes nflverse immune, and a guard that
+   exists only in the league that already failed is a guard aimed at the past.
+
+   NO CONSTANT RE-MEASUREMENT. One new game. Same reasoning as 11/26 and 11/27:
+   LINE_DECAY_G, VAR_FLOOR and LIVE_K1 were re-measured on 11/25 against 14 new
+   games and all held; re-running them against one game would report noise as
+   validation. Next honest check is when week 12 completes this weekend. */
+
+/* ============================================================================
+   (11/30) REFRESH_1130 — TWO CALLS, TWO LOSSES, AND THE DATA PATH BEAT THE
+   MARKET ON BOTH.
+
+   SCORECARD (finals from nflverse AND a published scoreboard; they agree):
+     SEA at SF, 11/29   49ers 20, Seahawks 17. Home margin +3.
+       my call (vig-free ML, FOX + CBS/DK)     Seattle 53.0%  LOSS  Brier 0.2809
+       data instrument (cross-check only)      SF 63.7%       WIN   Brier 0.1318
+       data better by 0.1491
+     LV at CLE, 11/29 SNF  Raiders 16, Browns 13. Home margin -3.
+       my call (vig-free ML, Fox -269/+220)    Browns 70.0%   LOSS  Brier 0.4899
+       data instrument (cross-check only)      Browns 65.1%   LOSS  Brier 0.4238
+       data better by 0.0662
+     Mean Brier on the two calls 0.3854. Both were made on Opus 5.5.
+
+   Season: NFL pregame 26-13, live 12-4.
+   PROVENANCE: itemised in this file pregame 17-11, live 9-3. Carried, not
+   auditable here: pregame 9-2 [CARRIED, unverified], live 3-1 [CARRIED,
+   unverified]. UNSCORED: none.
+
+   DATA-vs-MARKET HEAD-TO-HEAD (both leagues), now five games: DATA LEADS 3-2,
+   ahead by 0.0613 Brier in total.
+     11/25  GB at LA    data better   +0.0974
+     11/26  KC at BUF   market better +0.0139
+     11/27  FLA at FSU  market better +0.2375   (CFB)
+     11/29  SEA at SF   data better   +0.1491
+     11/29  LV at CLE   data better   +0.0662
+   Recorded as promised, in the direction it went. It does NOT move the policy.
+   n=5 against an n=691 NFL holdout where the market wins at z -4.11; one more
+   Florida-sized miss would erase the whole lead. And see the CFB engine's 11/30
+   entry: with fresh ratings the data path would also have lost UCLA/USC, which
+   is not in this tally only because the data path refused that day.
+
+   SEA AT SF IS THE ONE TO THINK ABOUT, NOT OVERREACT TO. I deferred to the market
+   precisely because the data ratings were built with Purdy and Mac Jones started.
+   SF won anyway. One outcome cannot say whether the market's QB adjustment was
+   too large; it can only say the adjustment's direction did not decide this game.
+   It joins the market-QB-adjustment file as a fourth data point, outcome against
+   the market's move, size of the error unmeasurable from n=1. Policy unchanged:
+   with a market line, the line governs.
+
+   LINE MOVEMENT WENT AGAINST THE RESULT TWICE THIS WEEKEND. CLE moved -2.5 to
+   -5.5 and lost; USC (CFB) moved -6.5 to -4.5 and won by 35. Using the opening
+   number would have scored better in both. The measured edge for the closing line
+   on 3+ point movers is +0.00909 Brier over thousands of games; two games
+   against it are exactly what that edge permits. No change.
+
+   RATINGS: 168 -> 178 games. Week 12 is 15 of 16 (CAR at TB tonight);
+   DATA_LASTFULL stays 11. Stage-2 and probit UNCHANGED (fifth refresh running).
+   Margin HFA +1.079 -> +0.794. DATA_ASOF 2026-11-29, so the staleness refusal
+   does not fire.
+
+   CONSTANT RE-MEASUREMENT FOR NFL IS DEFERRED ONE MORE DAY, deliberately. The
+   plan was "when week 12 completes", and it has not: MNF is tonight. LINE_DECAY_G
+   and LIVE_K1 get checked on the next refresh against the full week. */
+
+/* ============================================================================
+   (12/3) REFRESH_1203 — WEEK 12 COMPLETE. THIRD STRAIGHT LOSS; CONSTANTS HOLD.
+
+   SCORECARD (nflverse and a published scoreboard agree):
+     CAR at TB, 11/30 MNF   Panthers 38, Buccaneers 20. Home margin -18.
+       my call (vig-free ML, median of 8 books)  Buccaneers 62.3%  LOSS  Brier 0.3877
+       data instrument (cross-check only)        Buccaneers 66.6%  LOSS  Brier 0.4434
+       market better by 0.0557
+   Made on Opus 5.5.
+
+   Season: NFL pregame 26-14, live 12-4.
+   PROVENANCE: itemised in this file pregame 17-12, live 9-3. Carried, not
+   auditable here: pregame 9-2 [CARRIED, unverified], live 3-1 [CARRIED,
+   unverified]. UNSCORED: none.
+
+   THREE LOSSES IN A ROW (CLE 70.0%, SEA 53.0%, TB 62.3%). The chance that all
+   three favourites lose, if the prices were exactly right, is 0.30 x 0.47 x 0.377
+   = 5.3%. Unlucky, not alarming: across a 40-call record a run of three is
+   ordinary, and the right test is calibration over the whole record, not the
+   streak. NO change is made because of a streak. Writing down that I looked, and
+   why I did not act, so a later run of wins is not used to argue the opposite.
+
+   DATA-vs-MARKET HEAD-TO-HEAD, now six games: 3-3, data ahead by 0.0056 Brier in
+   total — effectively level. (11/25 data +0.0974; 11/26 market +0.0139; 11/27 FSU
+   market +0.2375; 11/29 SF data +0.1491; 11/29 CLE data +0.0662; 11/30 TB market
+   +0.0557.) The holdout verdict (market better, n=691, z -4.11) is unaffected.
+
+   MNF NOTE (asked 11/30): Monday favourites 2021-26 won 58.7% vs 66.7% priced,
+   z -1.77 on 109 games, unstable by season (9-12 in 2023, 16-5 in 2024).
+   Judged NOT real and NOT applied. Tonight's result (favourite lost) is one more
+   Monday game; it goes into the count, it does not promote the pattern. A Monday
+   adjustment is considered only if games AFTER 11/30 alone show it at z>2.
+
+   LIVE CONSTANTS RE-CHECKED, as deferred on 11/30 (recheck_nfl_1203.py). Shipped
+   LINE_DECAY_G g=0.90 and LIVE_K1=0.825 were fitted on 2021-25, so all of 2026 is
+   holdout. Game-clustered z, 25-cell grid:
+     all 2026   3,911 drive starts / 178 games   shipped Brier 0.15839
+       best cell g=0.80, K1=0.95: +0.00028, z +0.94. Nothing near z 2.
+     new games  251 drive starts / 11 games — too few to read; best z +1.25.
+   NO CHANGE. One shared direction to keep in view: slightly LOWER g is mildly
+   favoured here (z < 1), the same lean the CFB check found on 11/30. Not evidence
+   on its own in either league; it is the pre-registered CFB watch that decides it.
+
+   RATINGS: 178 -> 179 games (CAR at TB). Week 12 COMPLETE: DATA_LASTFULL 11 -> 12,
+   DATA_PARTIAL false, DATA_ASOF 2026-11-30. Stage-2 and probit UNCHANGED. */
+
+/* ============================================================================
+   (12/4) REFRESH_1204 — WIN ON TNF; MARKET RETAKES THE HEAD-TO-HEAD.
+
+   SCORECARD (nflverse and a published scoreboard agree):
+     KC at LA, 12/3 TNF   Chiefs 17, Rams 10. Home margin -7.
+       my call (vig-free ML, median of 4 books)  Chiefs 54.1%  WIN   Brier 0.2109
+       data instrument (cross-check only)        Rams 53.4%    LOSS  Brier 0.2847
+       market better by 0.0739
+   Made on Opus 5.5. Ends the three-game losing run.
+
+   Season: NFL pregame 27-14, live 12-4.
+   PROVENANCE: itemised in this file pregame 18-12, live 9-3. Carried, not
+   auditable here: pregame 9-2 [CARRIED, unverified], live 3-1 [CARRIED,
+   unverified]. UNSCORED: none.
+
+   DATA-vs-MARKET HEAD-TO-HEAD, seven games: MARKET LEADS 4-3, ahead by 0.0683
+   Brier in total. This is the second "injured-star" case: as with SF/SEA, the
+   data path's ratings were built with players who were out (Nacua, Adams). SF/SEA
+   went to the data side, KC/LA to the market. 1-1 on the case the data path is
+   structurally blind to, which is what deferring to the line expects over time.
+
+   CURVE vs MONEYLINE: the 5.7-point gap at KC -2.5 (curve 59.8%, ML 54.1%) was
+   the largest of the season, and the moneyline side won the argument. Noted only:
+   inside the band the curve is never the instrument, so this costs nothing.
+
+   RATINGS: 179 -> 180 games. Week 13 is 1 of 16; DATA_WEEK 13, DATA_PARTIAL true,
+   DATA_LASTFULL stays 12, DATA_ASOF 2026-12-03. Stage-2 and probit UNCHANGED. */
+
+
+/* ============================================================================
+   (12/7) REFRESH_1207 — SUNDAY SCORED: LIVE 7-0, PREGAME 2-3.
+
+   All twelve finals agree between nflverse and a published scoreboard.
+   LIVE calls (made 10:13 PT, all in Q1; anchored to the vig-free closing ML via
+   the implied spread; possession unknown so each is the mean of both cases):
+     CIN@CLE Browns 50.1% W .2490 | WAS@TEN Titans 60.2% W .1584 | SF@NYG 49ers
+     64.6% W .1253 | LAC@TB Bucs 77.2% W .0520 | DET@ATL Lions 71.2% W .0829 |
+     GB@NO Packers 69.1% W .0955 | JAX@CHI Bears 59.3% W .1656   -> 7-0, mean .1327
+     Early-Q1 live calls are close to pregame; 7-0 says little about the live model.
+   PREGAME calls:
+     MIA@DEN Broncos 92.9% (curve, -16.5) W .0050 | BUF@NE Bills 79.2% L .6273 |
+     CAR@MIN Vikings 73.5% W .0702 | PHI@ARI Eagles 64.5% L .4160 |
+     HOU@PIT Texans 54.4% L .2959                                   -> 2-3, mean .2829
+   All made on Opus 5.5.
+
+   Season: NFL pregame 29-17, live 19-4.
+   PROVENANCE: itemised in this file pregame 20-15, live 16-3. Carried, not
+   auditable here: pregame 9-2 [CARRIED, unverified], live 3-1 [CARRIED,
+   unverified]. UNSCORED: none (DAL at SEA tonight was not called).
+
+   CALIBRATION FLAG, both leagues, this weekend's 9 pregame calls: favourites were
+   expected to win 6.48, won 4; z -1.94. Borderline, one weekend, and favourites
+   across the whole league underperformed Sunday. Not acted on. The right check is
+   calibration over the full itemised log, binned by stated probability; that is
+   queued, and a weekend is not a reason to skip doing it properly.
+
+   DATA-vs-MARKET HEAD-TO-HEAD, pregame numbers on all 12 Sunday games: data 5-7,
+   but data better by +0.0521 in total (its two big wins were the NE and CLE upsets,
+   where it was less confident in the favourite). Running total, 19 games: market
+   11-8, market ahead by 0.0162 Brier. Essentially level after 19 games, against a
+   691-game holdout that favours the market at z -4.11. Policy unchanged.
+   Note where the data path lost worst: MIA@DEN (69.4% vs market 91.4%) and GB@NO
+   (47.9%) — both games where the starting QB was out, which the ratings cannot see.
+
+   RATINGS: 180 -> 192 games. Week 13 is 13 of 14 (DAL at SEA, MNF tonight);
+   DATA_LASTFULL stays 12, DATA_ASOF 2026-12-06. Stage-2 and probit UNCHANGED. */
+
+
+/* ============================================================================
+   (12/7 late) REFRESH_1207B — MNF SCORED; SEASON SIMULATOR ADDED; TITLE FORECAST.
+
+   DAL at SEA, MNF: Seahawks 36, Cowboys 10 (scoreboard; nflverse schedule agrees).
+   Called LIVE twice (Opus 5.5), anchored to the vig-free closing ML (SEA 71.4%):
+     5:27 PM  DAL 7-0, 10:48 Q1, possession unknown   Cowboys 54.1%   L  Brier .2927
+     5:28 PM  7-7, 10:28 Q1, DAL to receive           Seahawks 65.5%  W  Brier .1190
+   Season: NFL pregame 29-17, live 20-5. PROVENANCE: itemised pregame 20-15,
+   live 17-4; carried pregame 9-2 and live 3-1 [CARRIED, unverified]. UNSCORED: none.
+
+   RATINGS NOT REFIT: the nflverse play-by-play release did not yet contain MNF at
+   9:15 PM PT (schedule file did). Data instrument stays at 192 games / asof 12-06.
+   Week 13 is complete in fact, incomplete in the fit; next refresh closes it.
+
+   TWO QB-CHANGE FIXES TESTED AND REJECTED TODAY (season/qbtest.py, qbterm.py), both
+   scored on predicting next week's closing line, 2021-25, 965 games:
+     (a) down-weight games started by a QB other than the current starter:
+         worse at every weight, z -2.02 (w=.5) to -3.88 (w=.1). A backup-QB line
+         still carries information about the OPPONENT; discarding it costs more
+         than it saves.
+     (b) one league-wide "not the current starter" term: worse, z -9.17 overall,
+         -8.17 on QB-changed games. A QB change helps some teams and hurts others;
+         one coefficient cannot be both.
+   Nothing shipped. The blind spot stays, documented, and the policy that already
+   covers it (a market price governs where one exists) stays.
+
+   SEASON SIMULATOR (season/sim.py, mkt.py) — new, separate from this engine:
+     market-implied power ratings = ridge fit of every 2026 closing spread, half-life
+     4 weeks (tuned 2021-25: next-week line MAE 2.80); week-14 games use their posted
+     lines; one rating shock per team per season, sd 1.23 (measured wk14->wk18 drift);
+     14-team playoff, higher seed hosts, re-seeding, neutral Super Bowl; record ties
+     broken at random (real tiebreakers NOT modelled).
+     Backtest from the same point (after wk13), 2021-25: champion ranked 6,1,3,4,2;
+     champion log-loss 2.16 vs 3.47 uniform. n=5 seasons: a sanity check, not proof.
+
+   TITLE FORECAST, 50,000 seasons vs the futures market (vig-free; average of
+   prediction markets and a sportsbook board, both Dec 6):
+                 market   sim     sim conf   sim #1 seed
+     SF           21.6   15.2      30.4        72.8
+     BUF          15.0   17.2      30.9        59.0
+     CHI          10.9   12.2      23.6        20.2
+     KC            9.7    9.0      17.0        16.6
+     JAX           7.2    9.0      16.8         2.8
+     CIN           6.7    5.7      11.2         2.5
+     DEN           4.8    8.1      15.7        18.1
+     MIN           4.7    5.0      11.3         3.8
+   POLICY CALL: the market governs -> SAN FRANCISCO 49ERS, ~22%. The simulator is
+   the cross-check and disagrees mainly on SF (-6.4), for the known reason: SF's
+   market-implied rating still averages in the Mac Jones starts, and Purdy is back.
+   Not scored yet; resolves at Super Bowl LXI. */
+
+
+/* ============================================================================
+   (12/9) REFRESH_1209 — ACCURACY SWEEP: 6 TESTS, 2 CHANGES SHIPPED, 4 REJECTED.
+   Rule for every test: choose on 2021-23, judge on the 2024-26 holdout, ship only a
+   holdout win. No open calls to score.
+
+   RATINGS: 192 -> 193 games (MNF now in pbp). WEEK 13 COMPLETE: DATA_PARTIAL false,
+   DATA_LASTFULL 13, DATA_ASOF 2026-12-07. Stage-2 and probit UNCHANGED.
+
+   1. DEVIG METHOD (devig_test.py; 1,612 NFL / 4,749 CFB games with moneylines).
+      Train 2021-23 picks PROPORTIONAL (shipped) in both leagues. Holdout: the others
+      edge it by <= +0.00026 Brier, z +0.59..+1.08 — noise, opposite to train. KEEP.
+   2. ML_BAND (band_fair.py). Fair test needs a curve fitted on 2021-23 only (the
+      shipped curve has seen the holdout). NFL holdout: ML beats train-only curve
+      +0.00035 (z +0.48); a train-chosen blend (w=0) is worse than ML. CFB: 30/70 blend
+      +0.00019 vs ML (z +0.71). KEEP ML inside |spread|<10, curve outside.
+   3. LIVE ANCHOR (anchor_test.py; 15,778 drive starts, 735 games, 2024-26).
+      Since 12/6 I anchored live calls to the spread IMPLIED by the vig-free ML. Tested
+      now: WORSE than the posted closing spread, -0.00051 Brier, game-clustered
+      z -1.61. The live constants were fitted to the posted spread; routing the ML
+      through the curve puts the anchor on a different scale. REVERTED: live calls
+      anchor to the posted closing spread. The 12/6 and 12/7 live calls (9 of them,
+      8-1) used the untested anchor; recorded, not rescored.
+   4. CALIBRATION AUDIT of every logged call that has a stated probability:
+      NFL 54 calls: expected 35.9 wins, actual 36 (z +0.04). CFB 29: 20.7 vs 21
+      (z +0.14). All 83: 56.5 vs 57 (z +0.11), Brier .2029; every 10-point band
+      within |z| < 1. The 12/7 weekend flag (z -1.94) was noise. CLOSED.
+      Not auditable: the carried 9-2/3-1 portions (no probabilities recorded).
+   5. SEASON SIMULATOR: REAL NFL TIEBREAKERS (season/tiebreak.py) replace random
+      tie-breaking. Validated on actual seasons: 10/10 conference-seasons (field,
+      #1 seed, wild-card hosts) and 30/30 wild-card seed pairings, 2021-25. SHIPPED.
+      Biggest effect: AFC West — DEN now wins the division 52.0% (was 47.5) and the
+      #1 seed 22.6% (was 18.1); KC #1 seed 9.1% (was 16.6).
+   6. QB-change adjustments to market ratings: rejected 12/7 (z -2..-9); not retried.
+   TEST FIX: a regression test pinned "2026 NFL HFA < +1.5" — a measurement, not code.
+   It failed at +1.586 (trajectory -0.19 11/24, +0.79 11/30, +1.59 12/9; baseline
+   +2.06). Replaced with a plausibility bound (-3, +5). The "home edge is inverted/
+   depressed in 2026" story has now faded almost to baseline.
+
+   TITLE CROSS-CHECK (50,000 seasons, tiebreakers on): BUF 18.0, SF 15.8, CHI 11.4,
+   JAX 9.7, DEN 8.5, KC 7.8. Market (12/6, vig-free) still governs: SF ~22%. */
+
+
+/* ============================================================================
+   (12/10 12:52 PT) REFRESH_1210 — NO GAMES SINCE 12/9; THE MARKET MOVED.
+
+   Nothing to score and nothing to refit: no NFL game has been played since MNF
+   (MIN at NE is tonight, 5:15 PT). Data instrument unchanged: 193 games, asof
+   2026-12-07. STALENESS: refuses at 6 whole days -> SUNDAY 12/13 unless refreshed
+   after tonight's game. Flagged so Sunday calls do not meet a surprise refusal.
+
+   SEASON SIMULATOR, rerun on today's nflverse schedule (lines posted for week 14
+   AND week 15 — the books have hung lookahead lines since the 12/9 run):
+     Reproduction check first: run on week-14 lines only, it matches the 12/9 output
+     to <= 0.2 pt on every contender (BUF 18.1 vs 18.0, SF 15.9 vs 15.8).
+     With week-15 lines added, the newest prices carry the most weight (hl 4 wks):
+       SF rating +3.85 -> +5.00; SF title 15.9% -> 20.1%; #1 seed 84.0%.
+     This largely closes the 49ers gap to the futures market (21.6%) that two QB
+     fixes failed to close on 12/7. Caveat, stated: history stores only CLOSING
+     lines, so "use lookahead lines" cannot be backtested like the 12/9 changes. It
+     is newer data for the same instrument, not a new model, and the move is toward
+     the independent futures price, not away from it.
+
+   TITLE ODDS (50,000 seasons, real tiebreakers, lines thru wk15) vs market (12/6):
+                 sim    market   sim conf   sim #1 seed
+     SF         20.1    21.6      37.5       84.0
+     BUF        16.4    15.0      30.2       59.3
+     CHI         9.7    10.9      19.3       12.4
+     JAX         9.7     7.2      18.2        4.3
+     KC          8.9     9.7      17.1       11.3
+     DEN         7.9     4.8      16.0       22.4
+     CIN         5.5     6.7      10.9        1.7
+     MIN         4.5     4.7      10.2        1.0
+   Largest remaining gap: DEN (+3.1 sim). Super Bowl LXI is at SoFi; the sim plays
+   it neutral, which is wrong only for LA (1.8%). Policy call unchanged: SF.
+
+   INFRASTRUCTURE: the session's workspace was replaced. mkt.py, rebuild.py,
+   check_ui.js and the 12/9 sim/test edits were recreated from their recorded
+   source; the data suite is back to 100 assertions, all passing. regress.js,
+   regress_floor.js and regress_kf.js could NOT be recreated (their source is not
+   in the record); the market-path constants they guarded are re-asserted
+   unchanged by regress_data.js. */
+
+
+/* ============================================================================
+   (12/14) REFRESH_1214 — PIPELINE REBUILT AND VALIDATED; WEEK 14 SCORED.
+
+   SCORECARD (scoreboard finals; nflverse agrees). All Opus 5.5.
+     TNF MIN at NE   Vikings 67.8% (pregame)                W  .1037
+     12/13 11:56 PT, LIVE (Q3, posted-spread anchor — the 12/9 rule):
+       Colts 98.5 W | Browns 97.2 W | Bears 90.8 W | Lions 85.3 W | Panthers 81.4 W |
+       Texans 67.1 L | Ravens 60.7 L | Broncos 59.8 W | Chiefs 55.0 L
+       -> 6-3, mean Brier .1498, expected 6.96 wins
+     12/13 11:56 PT, PREGAME: Seahawks 78.9 W | 49ers 67.2 W | Raiders 59.8 L |
+       Bills 57.7 W (SNF, 40-37)                            -> 3-1, mean .1722
+     12/13 1:41 PT, LIVE (Q1): Seahawks 90.8 W | Chargers 78.0 W | 49ers 52.6 W
+                                                            -> 3-0, mean .0938
+   Season: NFL pregame 33-18, live 29-8.
+   PROVENANCE: itemised pregame 24-16, live 26-7; carried pregame 9-2 and live 3-1
+   [CARRIED, unverified]. UNSCORED: none (PIT at JAX, MNF tonight, not called).
+
+   PIPELINE REBUILT. The 12/10 workspace replacement erased the extraction and
+   fit scripts. Rebuilt from the recorded fit code; the per-play extraction step
+   was reconstructed and chosen by REPRODUCTION of this engine's installed 12/9
+   table (193 games), not by preference:
+     margin channel   reproduced EXACTLY (max |diff| 0.001, HFA +1.5859 to 4 dp)
+     epa channel      corr 0.99964, mean |diff| 0.106 pts (sd 4.43)
+     sr channel       corr 0.99711, mean |diff| 0.138 pts (sd 2.21)
+   Exact epa/sr reproduction was not achieved: either the original play filter
+   differed slightly, or nflverse has re-released earlier seasons with revised EPA.
+   The original files are gone, so which one cannot be settled; recorded as open.
+   Effect on predictions, all 992 home/away pairings: mean |dP| 0.69 pts, max
+   2.62, 13 near-coin-flip side flips.
+   FUNCTIONAL VALIDATION, the test that matters: the 2024-26 holdout re-run end to
+   end with the rebuilt pipeline (weekly walk-forward refits, frozen HPs, this
+   engine's own stage-2 and probit):
+                         n     MAE      pick    Brier
+     original (record)  691  10.283    63.0%   0.22297
+     rebuilt            694  10.328    62.0%   0.22364
+   Equivalent within 0.0007 Brier (slightly worse). DATA_ACC keeps the original
+   measured figures; the rebuilt pipeline's own numbers are those above, and are
+   the honest ones to quote from here on. Market still better (0.20736).
+
+   RATINGS: 193 -> 207 games, built by the REBUILT pipeline. Week 14 is 14 of 15
+   (PIT at JAX tonight): DATA_WEEK 14, DATA_PARTIAL true, DATA_LASTFULL 13,
+   DATA_ASOF 2026-12-13. Margin HFA +1.586 -> +1.730. Stage-2 and probit UNCHANGED.
+
+   SEASON SIMULATOR (50,000 seasons, tiebreakers, lines thru wk15):
+     SF 18.2 (clinched NFC West; #1 seed 89.7) | BUF 16.9 (#1 seed 64.3) |
+     DEN 9.7 (AFC West 70.2 after beating NYJ) | CHI 9.6 | JAX 9.4 | KC 7.3 |
+     SEA 6.4 (up from 4.1 after the 28-point win) | CIN 6.0. */
+
+
+/* ============================================================================
+   (12/17) REFRESH_1217 — WEEK 14 COMPLETE.
+
+   NEW RESULT: MNF 12/14 PIT 9 at JAX 27 (not called; nothing to score).
+   No open calls. Season: NFL pregame 33-18, live 29-8 (unchanged).
+
+   RATINGS: 207 -> 208 games, same rebuilt pipeline as REFRESH_1214.
+   DATA_WEEK 14, DATA_PARTIAL false, DATA_LASTFULL 14, DATA_ASOF 2026-12-14.
+   Margin HFA +1.730 -> +1.867. Stage-2 and probit UNCHANGED.
+   Upstream check: all 1,566 previously extracted games have the same EPA as
+   on 12/14 (max change 0.0), so this refresh adds one game and nothing else.
+   STALENESS: the data path refuses from 12/20 (6 whole days after 12/14). It
+   covers TNF SF at LAC (12/17) and both Saturday games (12/19), but NOT the
+   Sunday 12/20 slate unless refreshed again.
+
+   SEASON SIMULATOR (50,000 seasons, tiebreakers, lines thru wk16):
+     BUF 18.7 | SF 18.6 (#1 seed 90.8) | CHI 9.3 | DEN 8.4 | JAX 8.3 (AFC South
+     99.4) | SEA 6.9 | CIN 6.9 | KC 6.3 | MIN 5.6 | DET 4.0. */
+
+
+/* ============================================================================
+   (12/18) REFRESH_1218 — TNF SCORED; WEEK 15 STARTED.
+
+   SCORECARD. Made on Opus 5.5, pregame, 12/17 4:13 PM PT:
+     SF at LAC   49ers 85.6% (curve at SF -11.5, DraftKings)   W  SF 31-21   Brier .0207
+   CLOSE NOTE: nflverse records the close at SF -9.5 (ML -522/+397). At the close the
+   ML band applies (|spread| < 10): vig-free 80.7%. The call is scored as made
+   (85.6%); the line kept drifting toward LAC after 4:13. Same side, same result.
+   Season: NFL pregame 34-18, live 29-8.
+   PROVENANCE: itemised pregame 25-16, live 26-7; carried pregame 9-2, live 3-1
+   [CARRIED, unverified]. UNSCORED: none.
+
+   RATINGS: 208 -> 209 games (rebuilt pipeline, REFRESH_1214). No earlier game revised
+   upstream. DATA_WEEK 15, DATA_PARTIAL true (1 of 16), DATA_LASTFULL 14,
+   DATA_ASOF 2026-12-17. Stage-2 and probit UNCHANGED.
+   STALENESS: covers the whole week-15 slate including MNF 12/21; refuses from 12/23.
+
+   SEASON SIMULATOR (50,000 seasons, tiebreakers, lines thru wk16):
+     BUF 19.1 | SF 18.9 (13-1; #1 seed 92.8) | CHI 9.1 | DEN 8.8 | JAX 8.0 |
+     SEA 6.8 | CIN 6.7 | KC 6.2 | MIN 5.6 | DET 4.0. Market (12/14) still has SF first. */
+
+
+/* ============================================================================
+   (12/19) REFRESH_1219 — NO NEW GAMES; NOTHING REFIT.
+
+   nflverse play-by-play byte-identical to 12/18 (only TNF played in week 15).
+   Data instrument unchanged: 209 games, DATA_ASOF 2026-12-17, refuses from 12/23.
+   No open calls. Season: NFL pregame 34-18, live 29-8.
+   SEASON SIMULATOR on today's lines (50,000 seasons, tiebreakers, lines thru wk16):
+     BUF 19.1 | SF 18.9 (#1 seed 92.9) | CHI 9.0 | DEN 8.8 | JAX 7.7 | SEA 6.8 |
+     CIN 6.7 | KC 6.2. Unchanged within noise from 12/18. Today: SEA at PHI, CHI at BUF. */
+
+
+/* ============================================================================
+   (12/20) REFRESH_1220 — SATURDAY SCORED; RATINGS THROUGH 12/19.
+
+   SCORECARD (scoreboard + nflverse agree). All Opus 5.5.
+     12/19 3:17 PM ET, PREGAME:
+       SEA at PHI  Seahawks 85.6% (curve, SEA -11.5)   W  SEA 25-17   Brier .0207
+       CHI at BUF  Bills 60.9% (ML -173/+146)           W  BUF 34-28   Brier .1529
+       Data path: Seahawks 70.3% (W), Bills 67.7% (W).
+     12/19 9:31 PM ET, LIVE (CHI 14-9, 5:17 Q2, possession unknown, anchor BUF -3):
+       Bears 61.7%                                      L  BUF 34-28   Brier .3807
+   Season: NFL pregame 36-18, live 29-9.
+   PROVENANCE: itemised pregame 27-16, live 26-8; carried 9-2 / 3-1 [CARRIED, unverified].
+
+   RATINGS: 209 -> 211 games; no earlier game revised. DATA_WEEK 15 (3 of 16 played),
+   DATA_PARTIAL true, DATA_LASTFULL 14, DATA_ASOF 2026-12-19. Stage-2/probit unchanged.
+   Sunday's games are not in this fit (the 1 PM slate was in progress at the update).
+   STALENESS: refuses from 12/25.
+
+   SEASON SIMULATOR (50,000 seasons, tiebreakers, lines thru wk16):
+     BUF 18.4 (#1 seed 72.8) | SF 18.1 (#1 seed 93.6) | DEN 9.8 | CHI 8.7 | KC 7.6 |
+     JAX 7.4 | SEA 7.3 | CIN 6.0 | MIN 5.0 | DET 4.0. */
+
+
+/* ============================================================================
+   (12/24) REFRESH_1224 — WEEK 15 COMPLETE AND SCORED.
+
+   SCORECARD (scoreboard + nflverse agree). Calls made on Opus 5.5.
+     12/20 1:56 PM ET, LIVE (Q2, possession unknown):
+       Titans 90.0 W 20-14 | Commanders 81.3 L 21-22 | Packers 78.1 W 28-7 |
+       Browns 77.2 L 13-21 | Buccaneers 76.1 L 20-32 | Panthers 73.4 W 45-20 |
+       Steelers 55.4 TIE 13-13 | Jaguars 52.5 W 16-10
+       -> 4-3-1, mean Brier .2742 (tie scored as 0.5), expected 5.84 wins, got 4.5
+     12/20 1:56 PM ET, PREGAME:
+       Broncos 72.2 W 31-30 | Jets 66.0 W 35-14 | Rams 65.3 W 30-23 |
+       Vikings 61.6 L 24-27                      -> 3-1, mean Brier .1732
+     12/20 8:41 PM ET, LIVE: Lions 51.0 (DET 3-0, Q1)   W   Brier .2401
+   MNF NE 23 at KC 20 was not called.
+   Season: NFL pregame 39-19, live 34-12-1.
+   PROVENANCE: itemised pregame 30-17, live 31-11-1; carried 9-2 / 3-1 [CARRIED,
+   unverified]. UNSCORED: none.
+
+   RATINGS: 211 -> 224 games; no earlier game revised upstream. DATA_WEEK 15,
+   DATA_PARTIAL false, DATA_LASTFULL 15, DATA_ASOF 2026-12-21. Stage-2/probit unchanged.
+   STALENESS: covers 12/24-12/26 games; REFUSES from 12/27 (the Sunday slate) unless
+   refreshed after Saturday's games.
+
+   SEASON SIMULATOR (50,000 seasons, tiebreakers). Tie handling checked (NYG-WAS wk5,
+   BAL-PIT wk15): half-win in record, head-to-head, and strength of victory.
+     Lines thru wk17 (all wk17 lines now posted):
+       SF 21.9 (#1 96.7) | BUF 21.3 (#1 76.9) | DEN 8.3 | CHI 7.9 | JAX 7.5 | CIN 5.8 |
+       KC 5.7 | SEA 5.3 | MIN 4.9 | DET 4.4
+     Lines thru wk16 only: BUF 20.1 | SF 19.0. The order at the top depends on
+     whether wk17 lookahead lines (SF -16.5 v PHI) are used: treat as a tie.
+     Market (Fox, 12/21, vig-free over 17 listed teams): SF 24.8 | BUF 14.7 | JAX 8.9 |
+     CHI 8.9 | KC 7.0 | SEA/DEN/CIN 5.6 | DET 4.7 | MIN 3.7.
+   POLICY: market governs -> SAN FRANCISCO, ~25%. */
+
+
+/* ============================================================================
+   (12/26) REFRESH_1226 — HOLIDAY GAMES SCORED 4-0.
+
+   SCORECARD (scoreboard + nflverse agree). Opus 5.6, pregame, 12/24 2:09 PM PT:
+     HOU at PHI  Texans 73.1     W 17-13  Brier .0724   data 55.1 W
+     GB at CHI   Bears 62.7      W 21-19  Brier .1391   data 58.1 W
+     BUF at DEN  Bills 61.1      W 24-20  Brier .1513   data 58.3 W
+     LA at SEA   Seahawks 64.9   W 20-13  Brier .1232   data 59.6 W
+     mean .1215; expected 2.62 wins, got 4.
+   Season: NFL pregame 43-19, live 34-12-1.
+   PROVENANCE: itemised pregame 34-17, live 31-11-1; carried 9-2 / 3-1 [CARRIED,
+   unverified]. UNSCORED: none.
+
+   RATINGS: 224 -> 228 games; no earlier game revised upstream. DATA_WEEK 16 (4 of 16),
+   DATA_PARTIAL true, DATA_LASTFULL 15, DATA_ASOF 2026-12-25. Stage-2/probit unchanged.
+   Not in the fit: CIN at IND (in progress, CIN 7-0 Q1) and WAS at MIN (tonight).
+   STALENESS: covers all remaining wk16 games incl. MNF 12/28; refuses from 12/31.
+
+   SEASON SIMULATOR (50,000 seasons, tiebreakers; CIN-IND at its pregame price):
+     Lines thru wk17: BUF 22.8 (#1 99.3) | SF 21.4 (#1 94.9) | CHI 8.1 | JAX 7.6 |
+       SEA 6.9 (playoffs 93.4) | DEN 6.6 | CIN 6.5 | KC 5.7 | MIN 4.7 | DET 4.1
+     Lines thru wk16: BUF 21.4 | SF 18.5 | CHI 8.9 | JAX 8.3 | SEA 8.0
+     BUF now leads under both settings. No futures board dated after Christmas found;
+     latest is 12/21-12/24: SF +240, BUF +460/+475.
+   POLICY: market governs -> SAN FRANCISCO, ~25% (12/21 board, vig-free). */
+
+
+/* ============================================================================
+   (12/27) REFRESH_1227 — SATURDAY'S GAMES ADDED; NO CALLS TO SCORE.
+
+   NEW RESULTS (scoreboard + nflverse agree): CIN 41-23 at IND, WAS 17-10 at MIN.
+   Neither was called (only a market price, MIN 73.4, was quoted 12/26).
+   Season unchanged: NFL pregame 43-19, live 34-12-1. UNSCORED: none.
+
+   RATINGS: 228 -> 230 games; no earlier game revised upstream. DATA_WEEK 16 (6 of 16),
+   DATA_PARTIAL true, DATA_LASTFULL 15, DATA_ASOF 2026-12-26. Stage-2/probit unchanged.
+   STALENESS: covers all remaining wk16 games; refuses from 1/1/2027.
+
+   SEASON SIMULATOR (50,000 seasons, tiebreakers):
+     Lines thru wk17: BUF 22.9 (#1 99.4) | SF 21.6 (#1 95.2) | CHI 8.4 | JAX 7.5 |
+       SEA 7.2 | CIN 6.7 | DEN 6.5 | KC 5.3 | DET 4.5 | MIN 4.1
+     Lines thru wk16: BUF 21.5 | SF 18.5 | CHI 9.1 | SEA 8.3 | JAX 8.2
+     MIN out of the NFC North race (div 0.0), playoffs 96.1. WAS playoffs 4.7 -> 13.4.
+   Market boards found are all pre-Christmas (SF +240, BUF +450 to +475).
+   POLICY: market governs -> SAN FRANCISCO, ~25%. */
+
+
+/* ============================================================================
+   (12/28) REFRESH_1228 — SUNDAY'S NINE GAMES ADDED; NO CALLS TO SCORE.
+
+   NEW RESULTS (nflverse): TB 26-9 at ATL | BAL 23-20 CLE | LAC 22-20 at MIA |
+   NO 41-16 ARI | NYJ 34-0 NE | CAR 16-6 at PIT | LV 16-10 TEN | KC 20-9 SF |
+   JAX 30-24 at DAL. None was called; only market prices were quoted 12/27.
+   For the record, not in any tally: market favourites went 8-1 (SF lost). The two
+   games where the data path disagreed (CAR-PIT, NE-NYJ) both went to the market.
+   Season unchanged: NFL pregame 43-19, live 34-12-1.
+
+   BLEND TEST (12/27, work/blend_test.py): probit blend of data path and market, weight
+   tuned on 2022-23 (n=541), judged on 2024-26 (n=771). Chosen weight on data 0.00.
+   Holdout Brier: market .20764 | 10% .20798 (z +1.11) | 30% .20941 (z +1.90) |
+   data only .22346. REJECTED. Market stays the pregame instrument.
+
+   RATINGS: 230 -> 239 games; no earlier game revised upstream. DATA_WEEK 16 (15 of 16),
+   DATA_PARTIAL true, DATA_LASTFULL 15, DATA_ASOF 2026-12-27. Stage-2/probit unchanged.
+   Not in the fit: NYG at DET (in progress). STALENESS: refuses from 1/2/2027.
+
+   SEASON SIMULATOR (50,000 seasons, tiebreakers; NYG-DET at its pregame price):
+     Lines thru wk17: BUF 23.2 (#1 99.3) | SF 20.8 (#1 89.6) | CHI 8.4 | JAX 7.9 |
+       SEA 6.9 | CIN 6.7 | DEN 6.4 | KC 5.7 | DET 4.7 | MIN 4.3
+     Lines thru wk16: BUF 21.7 | SF 17.3 (#1 81.3) | CHI 9.5 | JAX 8.8 | SEA 8.0
+     Market 12/28 (DraftKings): SF +255, BUF +400, JAX +800, CHI +850.
+   POLICY: market governs -> SAN FRANCISCO, ~24%; BUF ~17%. */
+
+
+/* DATA_INSTRUMENT_INSTALLED */
+
+/* ============================================================================
+   (11/24) THE DATA INSTRUMENT — a second, independent pregame path that uses
+   NO MARKET LINE AT ALL.
+
+   WHY THIS EXISTS. Cam's directive: "The engine needs to be based off of real
+   data rather than markets." It followed a real failure. On 11/24 I was asked
+   for Miami (OH) v Western Michigan, could not find a market line, and instead
+   took a third party's model output, inverted it through my own curve to an
+   implied spread, and quoted a probability off that. That is worse than having
+   no answer: it presented someone else's model as mine, with my error bars.
+   Up to that point every pregame number in both engines was a LINE CONVERTER.
+   With no line the engine could not run, which is a hard dependency on an input
+   that is not always available when I need it.
+
+   WHAT WAS BUILT. Opponent-adjusted ridge power ratings from box-score data:
+     - design: one rating per team + one HFA term, response = per-game
+       differential, ridge penalty on ratings only, sum-to-zero anchor
+     - recency: exponential weight 0.5^(games_back / half_life)
+     - refit once per (season, week) on games STRICTLY EARLIER than the target,
+       so nothing is ever fitted on the game it predicts
+     - several response channels per league, then a frozen stage-2 linear map
+       from the channel rating-differentials to an expected margin, and a frozen
+       probit from that margin to a win probability
+     - hyperparameters tuned on 2021-23 ONLY, then frozen; 2024-26 read as a
+       holdout
+
+   WHAT IT MEASURED. Honest numbers, holdout seasons, same games both ways:
+
+       CFB  (n=2638, 2024-26)        MAE     pick acc    Brier
+         data only                 13.185      73.3%    0.17292
+         market closing line       11.924      75.9%    0.15753
+         both together             11.943      75.9%    0.15788
+         market - data  Brier:  -0.01539  SE 0.00217  z  -7.10
+         market - both  Brier:  -0.00035  SE 0.00023  z  -1.52
+
+       NFL  (n=691, 2024-26)         MAE     pick acc    Brier
+         data only                 10.283      63.0%    0.22297
+         market closing line        9.705      68.5%    0.20736
+         both together              9.793      68.6%    0.20950
+         market - data  Brier:  -0.01561  SE 0.00380  z  -4.11
+         market - both  Brier:  -0.00214  SE 0.00164  z  -1.30
+
+   TWO CONCLUSIONS, AND THEY POINT IN DIFFERENT DIRECTIONS.
+
+   1. The market is better, in both leagues, decisively. Roughly 0.0155 Brier
+      and 2.6-5.5 points of pick accuracy. The directive, read as "replace the
+      market", costs real accuracy and I am not going to pretend otherwise.
+
+   2. The data adds NOTHING once the line is known. This is the more useful
+      finding. In the combined fit the market coefficient goes to about 1.0 and
+      the data terms shrink toward zero or flip sign:
+         CFB both: market +0.978, margin -0.157, ppd +0.062, ypp +0.024, scr -0.024
+         NFL both: market +1.035, margin +0.366, epa  -0.563, sr  +0.480
+      The market already contains what these ratings know. That is the honest
+      answer to "could my ratings beat the line": no, and not by a small margin
+      of effort — there is no residual signal here to extract. A negative
+      coefficient on my own margin rating is the fit telling me the rating is
+      noise relative to the line.
+
+   WHERE THE DATA PATH IS ACTUALLY COMPETITIVE. CFB, late season, when the
+   ratings have a full book of games behind them:
+
+       weeks     n   data MAE  mkt MAE   data acc  mkt acc   data Br   mkt Br
+         1-4  1022     14.130   12.049      79.3%    82.4%   0.13855  0.11738
+         5-8   669     12.495   11.428      68.2%    71.9%   0.20651  0.18772
+        9-11   499     12.857   12.261      68.9%    71.1%   0.19355  0.18684
+         12+   448     12.427   12.007      72.1%    72.3%   0.17819  0.17139
+
+   By week 12 the pick accuracy gap is 0.2 points — effectively tied. That is
+   the regime the 11/24 failure was in (week 13, a MAC game). So for exactly the
+   case that produced the failure, the data path is close to a market substitute.
+   Early season it is not, and the table says so.
+
+   THE RETRO TEST, AND IT DOES NOT FLATTER ME. Miami (OH) at Western Michigan,
+   11/24, using ratings through week 12 only:
+       data instrument:  WMU (home) 61.2%,  Miami (OH) 38.8%
+       my 11/24 call:    WMU 66%
+       ACTUAL:           Miami (OH) won 28-24
+   The data instrument would have been WRONG TOO. Brier 0.374 against my 0.436 —
+   better, but both are losing calls. This instrument does not rescue that
+   prediction and I am not going to write it up as though it does. What it fixes
+   is narrower and still worth having: the number would have come from games
+   that were actually played, not from a competitor's model laundered through my
+   curve, and it would have carried its own measured error bar.
+
+   HOW THE ROUTING WORKS, AND WHY IT IS NOT WHAT THE DIRECTIVE LITERALLY ASKED.
+   DATA_MODE below selects the pregame instrument:
+       'auto'   (default) use the market line when one is supplied; fall back to
+                the data path when none is. Best measured accuracy, and the
+                engine can always produce a number.
+       'data'   always use the data path, never the line. This is the directive
+                taken literally. It costs ~0.0155 Brier and the table above says
+                what that buys: independence, auditability, and a number that
+                exists whether or not I can find a line.
+       'market' always use the line; refuse when there is none. The old behaviour.
+   Whichever is used, the engine must STATE which instrument produced the number
+   and that instrument's measured accuracy. A data-path number and a market-path
+   number are not interchangeable and must never be quoted as if they were.
+
+   WHAT I WILL NOT DO AGAIN. If neither path can run — no line and a team absent
+   from the rating table — the answer is "I cannot price this", not a number
+   borrowed from somewhere else. That was the actual error on 11/24, and no
+   amount of new machinery here substitutes for the discipline.
+
+   RECORD KEEPING. The data instrument starts its own track record at 0-0 as of
+   11/24. Its calls must NEVER be folded into the existing pregame record (NFL
+   24-11, CFB 23-10), which is entirely market-path and measured at a different
+   accuracy. Two instruments, two records, labelled at the point of the call.
+   The 11/24 Miami (OH) call remains logged as a no-basis call and excluded from
+   both records: it was not produced by either instrument.
+
+   ========================================================================== */
+
+/* NFL SPECIFICS.
+   channels: margin, EPA/play differential (x60), success-rate differential
+   (x100), from nflverse pbp 2021-26, 1,508 games with >= 20 plays per team.
+   Hyperparameters, tuned on 2021-23: margin and EPA at ridge lam=3 with a
+   64-game half-life and prior seasons at full weight; success rate at lam=10
+   with no decay and prior seasons at 0.25.
+
+   DISCLOSURE ON THE NFL HOLDOUT. I read it TWICE, with two different tuning
+   objectives for the same pipeline (channels tuned against margin, then each
+   channel tuned against its own response). The two reads gave data-path Brier
+   0.21911 and 0.22297. I am shipping the second — the principled objective —
+   and reporting its number, not the better one. The spread between them,
+   ~0.004, is the honest uncertainty on that figure, and it is small next to the
+   0.0155 gap to the market, so the conclusion does not depend on the choice.
+   The CFB holdout was read exactly once.
+
+   (11/25) CORRECTION TO THE "HFA HAS INVERTED" NOTE BELOW — IT HAS NOT.
+   One day and 14 games later the effect has largely evaporated:
+
+       as of 11/24, n=149    mean home margin -0.510   home win rate 47.7%   z -2.32
+       as of 11/25, n=163    mean home margin +0.460   home win rate 50.9%   z -1.50
+
+   The mean is POSITIVE again and the z has fallen below 2. Fourteen games moved
+   the season mean by +0.97 points, which is the whole story: at n=150 the SE on
+   this quantity is about 1.1 points, so a one-week swing of that size is
+   ordinary noise, not news. The fitted margin HFA in the data path moved with it,
+   from -0.193 to +0.822, which is the model behaving correctly rather than a
+   second finding.
+
+   WHAT SURVIVES: 2026 home advantage is DEPRESSED, not inverted — +0.46 against
+   a +2.06 five-year baseline. That is worth watching and is not established.
+   WHAT DOES NOT: any claim that home field is worth nothing or less than nothing.
+   I wrote the 11/24 note hedged ("a real signal at the 2% level, NOT
+   established") and that hedge is the only reason this correction is cheap. The
+   lesson is the one already logged twice in this file: a single partial season
+   cannot clear the leave-one-season-out bar, because it cannot be tested against
+   itself. Do not let a z of -2.3 on 149 games become a sentence that sounds
+   settled. Re-check at season end.
+
+   A SHORT HALF-LIFE IS NOT A BUG, AND THE HFA TERM TRACKS THE SEASON. The 64-game
+   half-life leaves only ~93 effective games for 33 unknowns, which is badly
+   underdetermined and makes the rating list look like recent form rather than
+   season-long quality (Jacksonville currently tops it). I suspected a bug,
+   checked, and it is real: leave-one-season-out on train prefers hl=64 in every
+   season (worst-season Brier 0.23664 vs 0.23826 at 128, 0.23847 at 256), so the
+   short memory genuinely predicts better. The fitted margin HFA is +0.82 as of
+   11/25 (it read -0.19 on 11/24 — see the correction above), tracking a 2026 in
+   which home advantage is running well below its recent baseline:
+
+       season   n     mean home margin   home win rate
+         2021  272        +1.713             51.5%
+         2022  271        +1.978             55.7%
+         2023  272        +2.684             55.5%
+         2024  272        +1.868             53.3%
+         2025  272        +2.070             53.7%
+         2026  163        +0.460             50.9%   <- was -0.510 at n=149
+
+   +0.46 against a +2.06 five-year baseline is z about -1.5 on one partial
+   season: suggestive of a depressed home edge, NOT established. One season is the
+   weakest evidence base there is and my own standing bar is leave-one-season-out
+   robustness, which cannot be applied to a single season by construction. So:
+   recorded, carried by the data path because the fit earns it on train, and NOT
+   propagated into the market-anchored pregame curve, which gets HFA implicitly
+   from the line and needs no help from me. Re-check at season end. */
+
+/* channels: ['margin', 'epa', 'sr'] */
+var DATA_CH   = ["margin", "epa", "sr"];
+var DATA_HFA  = [2.0027,0.3774,0.6412];
+var DATA_B    = [0.38363,0.87045,-0.32354,0.96318];
+var DATA_PA   = -0.0300, DATA_PB = 0.0700;
+var DATA_WEEK = 16;
+var DATA_NG   = 239;          // 2026 games in the fit
+var DATA_ASOF = '2026-12-27';   // newest completed game in the fit
+var DATA_PARTIAL = true;   // week 16 has 15 of 16 games (NYG at DET, MNF 12/28, pending)
+var DATA_LASTFULL = 15;      // LAST FULLY COMPLETE WEEK
+var DATA_R = {
+  "ARI":[-9.373,-8.886,-1.796],
+  "ATL":[-5.378,-5.377,-1.882],
+  "BAL":[-1.628,-2.323,1.859],
+  "BUF":[5.420,5.061,4.248],
+  "CAR":[3.985,4.331,-1.814],
+  "CHI":[3.914,3.135,-0.104],
+  "CIN":[2.222,1.269,1.176],
+  "CLE":[-0.561,-1.245,0.258],
+  "DAL":[-2.010,-1.245,0.257],
+  "DEN":[2.292,1.536,0.914],
+  "DET":[3.110,3.621,1.941],
+  "GB":[2.365,3.218,0.430],
+  "HOU":[1.308,0.540,-1.260],
+  "IND":[-4.061,-4.375,-2.000],
+  "JAX":[5.534,5.625,1.161],
+  "KC":[3.792,6.135,4.477],
+  "LA":[2.067,2.604,3.733],
+  "LAC":[-3.027,-3.543,-1.622],
+  "LV":[-4.000,-4.300,-3.704],
+  "MIA":[-6.673,-7.137,-3.731],
+  "MIN":[0.686,-0.851,0.686],
+  "NE":[-1.117,-1.306,0.136],
+  "NO":[-0.265,1.315,-1.143],
+  "NYG":[-1.372,-0.148,-3.218],
+  "NYJ":[2.135,0.895,-1.223],
+  "PHI":[-5.200,-6.392,-1.385],
+  "PIT":[-0.660,-1.282,-1.135],
+  "SEA":[5.895,5.762,2.278],
+  "SF":[4.938,6.467,4.707],
+  "TB":[0.315,1.564,1.433],
+  "TEN":[-4.156,-4.216,-2.501],
+  "WAS":[-0.495,-0.450,-1.178]
+};
+
+var DATA_MODE = 'auto';   // 'auto' | 'data' | 'market'
+
+/* measured accuracy of each pregame instrument, holdout 2024-26. Any number this
+   engine emits must be reported with the row that produced it. */
+var DATA_ACC = {"data": {"n": 691, "mae": 10.283, "acc": 0.63, "brier": 0.22297, "note": "holdout 2024-26; holdout read twice, other read 0.21911"}, "market": {"n": 691, "mae": 9.705, "acc": 0.685, "brier": 0.20736, "note": "holdout 2024-26, closing line"}};
+
+
+/* ---- (11/28) STALENESS REFUSAL, not merely a warning. ----------------------
+   On 11/27 the CFB data path, running on ratings 6 days old, said Florida 41.2%
+   at Florida State. Florida won 26-10. Brier 0.3457 against the market
+   instrument's 0.1082 — the market beat it by 0.2375, which is larger than the
+   entire measured holdout gap between the two instruments by a factor of 15.
+   I discarded the data number that day for the right reason and said so. But a
+   printed warning beside a number still leaves the number sitting there, and on
+   11/26 I already learned that a rule I only write down is a rule I can skip.
+   So the engine now REFUSES rather than warns.
+
+   THE THRESHOLD IS STRUCTURAL, NOT FITTED. Both leagues play on a 7-day cycle.
+   Once the newest game in the fit is more than 6 days old, a full slate has been
+   played and gone unrecorded, so the rating set is GUARANTEED to be missing a
+   week of information about every team. That is the justification. The 11/27
+   Florida failure happened at exactly 6 days and is consistent with it, but one
+   game is not why the number is 6 — I am not fitting a threshold to a single
+   observation, and if I were the honest value would be unknowable from n=1.
+
+   allowStale=true bypasses the refusal. It exists for the regression suite, which
+   must still be able to reproduce archived numbers (the 11/24 Miami (OH) retro)
+   from a rating set that is now deliberately refused. It is NOT for quoting. */
+var DATA_STALE_REFUSE_DAYS = 6;
+
+/* WHOLE CALENDAR DAYS, in UTC, between the newest game and today. My first cut
+   anchored DATA_ASOF at T12:00:00Z and subtracted timestamps, which made the
+   answer depend on the hour I happened to run it — the same 11/21 rating set
+   read as 7 days old in the afternoon and 6 at midnight. A staleness measure
+   that moves with the clock is not a measure. Dates only. */
+function dataStaleDays(){
+  if(typeof DATA_ASOF !== 'string') return null;
+  var a=new Date(DATA_ASOF+'T00:00:00Z'), n=new Date();
+  var today=Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate());
+  return Math.round((today - a.getTime()) / 86400000);
+}
+
+/* REFUSE AT >= 6 DAYS, and the boundary is structural. These are weekly sports
+   whose main slate is Saturday (CFB) or Sunday (NFL). Counting from the newest
+   game in the fit: at 5 days nothing new has been played in the normal cycle, so
+   the set is merely old. At 6 days a Friday slate has been played and gone
+   unrecorded, so the set is PROVABLY missing games about teams it is rating.
+   Six is therefore the first day on which staleness stops being a worry and
+   becomes a known gap. That argument does not reference any outcome, which
+   matters: the 11/27 Florida failure sat at exactly 6 days and is consistent
+   with the rule, but a threshold fitted to one game would be worth nothing and
+   this one is not fitted to it. */
+function dataRefusalReason(){
+  var d=dataStaleDays();
+  if(d===null) return null;
+  if(d >= DATA_STALE_REFUSE_DAYS)
+    return 'rating set is '+d+' days old (newest game '+DATA_ASOF+'); at '
+         + DATA_STALE_REFUSE_DAYS+'+ days a full slate has gone unrecorded';
+  return null;
+}
+
+function dataRate(team){ return DATA_R[team] || null; }
+
+/* expected margin for the HOME team, from ratings only. neutral drops HFA.
+   Returns null when the rating set is too stale to quote, unless allowStale. */
+function dataMargin(home, away, neutral, allowStale){
+  if(!allowStale && dataRefusalReason()) return null;
+  var h=dataRate(home), a=dataRate(away);
+  if(!h || !a) return null;
+  var m = neutral ? 0 : DATA_B[0];   // home-site constant, gone at a neutral site
+  for(var i=0;i<DATA_CH.length;i++){
+    var d=h[i]-a[i]+(neutral?0:DATA_HFA[i]);
+    m+=DATA_B[i+1]*d;
+  }
+  return m;
+}
+/* P(home wins) from the data path alone. */
+function dataWP(home, away, neutral, allowStale){
+  var m=dataMargin(home,away,neutral,allowStale);
+  if(m===null) return null;
+  return spreadToWPz(DATA_PA + DATA_PB*m);
+}
+
+/* The pregame router. Returns {p, margin, instrument, acc, why} or null.
+   homeSpread: signed, POSITIVE = home favoured, or null when no line is known.
+   Callers MUST surface .instrument and .acc alongside .p. */
+function pregameInstrument(home, away, neutral, homeSpread){
+  var haveLine = (homeSpread !== null && homeSpread !== undefined && !isNaN(homeSpread));
+  var mode = DATA_MODE;
+  if(mode==='market' && !haveLine) return null;          // refuse, do not invent
+  var useData = (mode==='data') || (mode==='auto' && !haveLine);
+  if(useData){
+    var why=dataRefusalReason();
+    if(why) return null;          // TOO STALE TO QUOTE: refuse, do not warn-and-print
+    var p=dataWP(home,away,neutral);
+    if(p===null) return null;                             // team not in the table: refuse
+    return { p:p, margin:dataMargin(home,away,neutral), instrument:'data',
+             acc:DATA_ACC.data,
+             why:'no market line used; opponent-adjusted ratings through week '+DATA_WEEK };
+  }
+  return { p:spreadToWP(homeSpread), margin:homeSpread, instrument:'market',
+           acc:DATA_ACC.market,
+           why:'market closing line, the more accurate instrument where available' };
+}
+
+
+/* Returns {p, n} for the LEADER, or null when the state is not covered.
+   NOTE the 1.0000 rows (lead 14+ inside 5 minutes, lead 17/21 inside 10): those
+   are small samples with zero observed comebacks, NOT true certainties. Cap any
+   quoted probability at 0.99 rather than stating 100%. */
+function lateBaseNFL(absLead, secondsLeft){
+  for (const [lead, lo, hi, n, p] of LATE_BASE_NFL)
+    if (lead === absLead && secondsLeft >= lo && secondsLeft <= hi)
+      return { p: Math.min(p, 0.99), n, exact: p };
+  return null;
+}
+/* ============================================================================
+   (11/11) LINE_DECAY_G — the line decays slower than linearly in time left.
+   Fitted and validated on the CFB side (see that engine for the full workup and
+   the leave-one-season-out that chose 0.90 over 0.80). Applying a CFB-selected
+   constant to NFL data is a clean out-of-sample test for the NFL, and it passes
+   pooled but not per-season:
+
+       held-out season   gain        z
+          2021         -0.00005   -0.43
+          2022         +0.00075   +5.81
+          2023         -0.00018   -1.72
+          2024         +0.00052   +4.92
+          2025         +0.00014   +1.27
+       pooled 10,363   +0.00023   +4.60      hurt in 2 of 5 seasons
+
+   CFB was 5 of 5. The NFL evidence is real in aggregate but less stable, and
+   with ~2,000 snapshots a season the per-season test is underpowered. Shipped
+   because the direction, the mechanism and the pooled sign all agree, with the
+   instability recorded here rather than smoothed over. It is also worth about
+   1/50th of the revert below — that is the change that mattered this round. */
+const LINE_DECAY_G = 0.90;
+function lineWeight(f){ return Math.pow(f, LINE_DECAY_G); }
+
+function liveWP(homeSpread, homeScore, awayScore, minutesLeft, homeHasBall, yardsToGoal){
+  const f  = minutesLeft / 60;
+  /* 2026-11-15: LIVE_K is now time-varying (see liveKf). At f=1 this equals
+     WP_SD exactly, so the live path and the pregame curve finally agree. */
+  const sd = WP_SD * Math.sqrt(f) * liveKf(f);
+  const pv = possValueNFL(yardsToGoal);          // field-position aware; falls back to flat
+  const exp = (homeScore - awayScore) + homeSpread * lineWeight(f) + (homeHasBall ? pv : -pv);
+  return spreadToWPz(WP_A + exp / sd);
+}
+/* ============================================================================
+   (11/11) REVERTED: liveWP_best no longer prefers the empirical base-rate table.
+   Shipping that preference on 11/08 was a REGRESSION and it was live for three
+   days. Honest accounting of what it cost:
+
+       test                                     model      table     table gain
+       2025 (held out from the fit that made
+             the table)                        0.13571    0.14105    -0.00534  z -2.73
+       matched protocol, refit 2021-23,
+             test 2024-25                      0.13874    0.15166    -0.01292  z -6.59
+
+   The table lost in 16 of 18 testable cells. The cause is in the CFB engine's
+   long note: a base-rate table conditions on lead and clock and DISCARDS the
+   line, and inside a single lead x clock cell the leader-is-favourite half wins
+   up to 25.7 points more often than the leader-is-underdog half. The 81.7% at
+   lead 7 pools a 7-point lead by a 14-point favourite with a 7-point lead by a
+   14-point underdog. The parametric model knows the difference; the table
+   cannot. Marginalising over a 25-point effect to win a few points of
+   calibration was a bad trade.
+
+   What went wrong in my process: I validated the table's CELLS (are these the
+   right base rates?) and never validated the DECISION (does preferring them
+   beat the model?). Those are different questions and I only asked the first.
+   A correction now only ships behind a train/test comparison against the thing
+   it is replacing, not against nothing.
+
+   liveWP_best is kept as the entry point so callers do not change, but it is
+   now a thin wrapper over the model. lateBaseNFL stays available for sanity-
+   checking a read out loud; it is out of the prediction path. */
+function liveWP_best(homeSpread, homeScore, awayScore, minutesLeft, homeHasBall, yardsToGoal){
+  return { p: liveWP(homeSpread, homeScore, awayScore, minutesLeft, homeHasBall, yardsToGoal),
+           source: 'parametric model', n: null };
+}
+/* (D) POSSESSION re-measured on 25x the data, and now field-position aware.
+   Next-score method at the first SCRIMMAGE snap of each drive, 2019-25 REG:
+       E[next score | you gain possession] = +1.311   n=33,561   SE 0.026
+   The old 1.270 (n=1,306) is CONFIRMED to within 0.04 — a rare case where a
+   constant survived a 25x sample increase unchanged. Stable by season,
+   1.206 to 1.427. Flat value updated to 1.311; the table below is the real gain. */
+const POSS_NFL = 1.311;     // MEASURED, 33,561 drive starts (was 1.27, n=1,306)
+const POSS_BY_FIELD_NFL = [ // [maxYardsToGoal, E[next score]]
+  [25, 3.938], [50, 3.094], [65, 2.190], [75, 1.400], [85, 0.939], [100, 0.165]
+];
+function possValueNFL(yardsToGoal){
+  if (yardsToGoal == null || isNaN(yardsToGoal)) return POSS_NFL;
+  for (const [maxY, v] of POSS_BY_FIELD_NFL) if (yardsToGoal < maxY) return v;
+  return POSS_BY_FIELD_NFL[POSS_BY_FIELD_NFL.length - 1][1];
+}
+/* NFL vs CFB at the same field position — the leagues differ AGAIN, so do not
+   port either table to the other sport:
+       own 25 (75-85 ytg):  NFL +0.939   CFB +0.579
+       midfield (50-65):    NFL +2.190   CFB +2.680
+   That is the fourth measured cross-league difference (key numbers, possession
+   level, live sigma, now possession-by-field-position). The standing rule holds:
+   measure per league, never transfer a fitted constant.
+
+   TWO MEASUREMENT BUGS I HIT GETTING HERE, both worth remembering:
+   1. Averaging over ALL first-and-10 snaps gives +2.335, not +1.311. A long
+      drive generates many first-and-10s in good field position while a
+      three-and-out generates one at its own 25, so that average is biased
+      upward by +1.04. Measure ONE state per possession.
+   2. The first play of an nflverse drive is the KICKOFF, recorded at
+      yardline_100 = 35 (the kicking spot) with a blank `down` and posteam set
+      to the receiving team. Taking it as the drive start put 46% of all starts
+      at "the opponent's 35" and broke monotonicity. Use the first play with a
+      down of 1-4. Also order plays by play_id, never by game_seconds_remaining:
+      many plays share a clock value and sorting on it scrambles the sequence,
+      inventing possession changes. */
+function spreadToWPz(z){    // same erf as spreadToWP, but takes z directly
+  const s = Math.sign(z), x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const e = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return 0.5 * (1 + s * e);
+}
+/* CAVEAT ON k: n=79 games, 2026 weeks 1-5 only (the pbp file ends there). The
+   split is honest and the gain is out of sample, but 1.64 is a large inflation
+   and the point estimate will move with more data. Re-fit when later weeks land.
+   SUPERSEDED 11/15 — this paragraph used to read: "At f=1 the LIVE_K factor
+   breaks the exact pregame match by construction — that is intended: pregame
+   and live answer different questions and no longer have to agree." That was
+   wrong, and it was the kind of wrong that is worth leaving visible. At f=1
+   with 0-0 there is only one information state and one correct answer; calling
+   the disagreement two questions was a rationalisation for a constant that
+   happened to fit late-game data. See the LIVE_K0/LIVE_K1 block above: the
+   break cost up to 11.5 points at a -10 line and produced the Q1
+   underconfidence that replicated on 2026. LIVE_K is now time-varying and
+   anchored. Also note the "re-fit when later weeks land" instruction in the
+   caveat above has now been honoured — weeks 1-10 are in. */
+
+/* REJECTED — in-game EPA differential adds NOTHING over score/clock/line/possession.
+   This was a real hypothesis, not a hunch: both of my bad live misses on 11/01 were
+   games where I had written down that the scoreboard and the play diverged.
+     ARI/DAL: I said DAL 75.5%; ARI won 33-30. Arizona had reached the red zone and
+       been stopped on 4th down, and I called that a reason the number might
+       UNDERSTATE Dallas. Wrong direction.
+     NE /MIA: I said MIA 73.4% at halftime; NE won 24-19. I had written that NE had
+       5 sacks and 8 QB hits, out-rushed Miami 56-27, and that "Miami has out-scored
+       them without out-playing them" and the engine "has no term for yards per play
+       or pressure rate". The caveat was RIGHT and the model was WRONG.
+   So I tested it properly: beta * (total_home_epa - total_away_epa) added to the
+   expected margin, beta tuned on weeks 1-2, applied once to weeks 3-5.
+       best beta on TUNE = +0.15
+       TEST Brier beta=0      0.1766
+       TEST Brier beta=+0.15  0.1759   -> +0.0007, negligible
+   REJECTED. Two vivid anecdotes pointing the same way is not evidence; the
+   systematic signal is not there. Do not re-add this, and do not shade a live
+   number by eye because the box score "looks" lopsided. Widen sigma instead —
+   that is what LIVE_K does, and it is what the misses actually called for. */
+
+/* ============================================================================
+   (11/11) ACCURACY BY GAME PHASE — NFL. The scorecards below record only
+   pregame vs live with live pooled; this is the phase breakdown, measured
+   against the 2021-25 REG archive with shipped constants.
+
+     phase                   n      pick acc   Brier    avg pred   actual
+     PREGAME (line only)   1,355      66.6%    0.2115     54.3%     54.1%
+     Q1                    6,934      68.7%    0.2047     53.2%     54.0%
+     Q2                    7,546      74.8%    0.1692     54.0%     54.5%
+     halftime / start Q3     727      76.8%    0.1540     54.3%     56.1%
+     Q3                    6,318      79.5%    0.1395     53.9%     53.8%
+     Q4                    7,714      86.7%    0.0945     53.5%     54.1%
+       Q4 10-15 min        2,306      83.9%    0.1134
+       Q4 5-10 min         2,312      84.9%    0.1052
+       Q4 2-5 min          1,702      87.6%    0.0872
+       Q4 under 2 min      1,459      91.4%    0.0618
+
+   NFL is harder than CFB at every phase, as expected from compressed spreads:
+   pregame pick accuracy 66.6% vs CFB's 76.0%, and NFL only reaches CFB's
+   pregame Brier somewhere in Q3.
+
+   CALIBRATION BY PHASE x PREDICTED BAND — actual (model said):
+     phase      50-60%        60-70%        70-80%        80-90%       90-100%
+     Q1      57.9%(55.2)   69.4%(64.5)   77.9%(74.5)   88.5%(84.3)   99.1%(92.6)
+     Q2      55.5%(54.9)   68.2%(64.8)   78.3%(74.9)   88.3%(84.9)   95.1%(94.6)
+     Q3      54.8%(54.9)   66.0%(64.9)   75.8%(75.2)   86.3%(85.1)   95.9%(96.3)
+     Q4      56.8%(54.9)   64.7%(64.9)   70.9%(74.9)   81.5%(85.1)   96.7%(98.4)
+
+   Same sign flip as CFB: underconfident in Q1 (every band positive, +2.7 to
+   +6.5), overconfident in Q4 above 70% (-4.0 and -3.6). The full 40-cell
+   Bonferroni accounting and the sigma-exponent hypothesis it suggests are
+   written up in the CFB engine; both leagues point the same way, which is why
+   it is worth testing and why neither engine has been changed for it yet. */
+
+/* ============================================================================
+   (11/12) WHAT CAME ACROSS FROM THE SOCCER ENGINE — and what did not.
+
+   Asked to integrate findings from the soccer work into this engine. The
+   honest answer on the modelling content is NO, and the reason is this
+   engine's own most-replicated result. Six times now, a constant measured in
+   one league has failed to transfer to the other — and NFL and CFB are the
+   same sport with the same clock, the same scoring units and the same key
+   numbers:
+       key numbers | possession value | live sigma | possession by field
+       position    | the key-number cliff | the sigma exponent's stability
+   If 1.311 vs 1.346 points of possession value will not port between NFL and
+   CFB, nothing ports from a 2.6-goal Poisson sport with a 22-25% draw rate,
+   no possessions, no spread in points and no key numbers.
+
+   Specifically NOT imported, and why each one is a category error here:
+     - Factors 20-32 (rotation discount, lower-league home advantage, penalty
+       shootout dynamics, cup-tie goal suppression, elite-depth injury
+       absorption, winless-streak decay, blowout thresholds, fullback goal
+       probability). These are assigned coefficients, not measured ones, and
+       several are applied at judgement-chosen "half strength". This engine
+       has rejected four of its own candidate factors precisely because they
+       failed a holdout: in-game EPA (+0.0007), the seven-point cliff, both
+       LATE_BASE tables, and the key-number margin offsets. Importing an
+       unmeasured coefficient would undo the standard those rejections set.
+     - In-game narrative adjustment. The soccer engine moved a side from ~65%
+       to 77.6% at halftime on "dominant first half" plus an injury. The
+       equivalent here is in-game efficiency, measured at +0.0007 out of
+       sample — indistinguishable from zero. Also the OSU-without-Sayin
+       record (0-2 against me) stands as the logged case for NOT overriding a
+       market adjustment without a measured coefficient.
+
+   ONE IDEA IS WORTH TESTING, as a question rather than a number. Soccer
+   Factor #19 blends 30% market weight into the engine's own estimate. This
+   engine instead HARD-SWITCHES: pickInstrument() reads the moneyline below
+   |spread| = 10 and the fitted curve above it. A weighted blend might beat
+   that discontinuity. Testable, not yet tested, and not testable on this
+   league's data: nflverse carries spread_line and total_line but no
+   moneylines, so there is no second independent market instrument in the NFL
+   archive. CFBD lines DO carry homeMoneyline/awayMoneyline, so the blend can
+   be measured on CFB first and only brought here if it survives and if NFL
+   moneylines can be sourced. Logged as a candidate, deliberately unshipped.
+
+   THE REAL TRANSFER IS A PROCESS FAILURE, AND IT HAD ALREADY HAPPENED HERE.
+   In the soccer session I put unverified figures into an engine changelog and
+   had to retract them — including an accuracy record ("47 predictions, 70.2%")
+   that was ESTIMATED rather than counted from a log. Auditing this engine for
+   the same failure mode found it:
+
+       the season line below read "pregame 12-4, live 8-4" in every single
+       mention from 11/08 through 11/12 — unchanged while SEVEN calls went
+       unscored. Six pregame calls from the 11/08 slate and the 11/09 live
+       call were made, never resolved, and silently excluded from a number
+       that was being carried forward rather than recounted.
+
+   Scored on 11/12 (see the 11/08 scorecard below): pregame 5-1, live 1-0.
+   Corrected season record: pregame 17-5, live 9-4.
+
+   THE DISCIPLINE THAT PREVENTS IT. A record is only as good as its itemisation.
+   From here:
+     (a) every record claim states what it is made of — itemised in this file
+         vs carried from earlier conversations. Carried totals are marked
+         [CARRIED, unverified here] so they cannot pass as counted.
+     (b) a slate is not integrated until its calls are scored. Scoring is the
+         first step of an integration pass, not an optional one.
+     (c) a call with no recorded outcome is UNSCORED, listed as such, and
+         excluded from every total until resolved.
+   PROVENANCE OF THE CURRENT TOTALS: pregame 17-5 = 8-3 itemised in this file
+   (11/01, 11/02, 11/08) + 9-2 [CARRIED, unverified here]. Live 9-4 = 6-3
+   itemised + 3-1 [CARRIED, unverified here]. The carried portion predates
+   this file and cannot be audited from it; it is not evidence, it is a note.
+   UNSCORED AT THIS WRITING: none. */
+
+/* 11/22 SCORECARD (5 pregame + 2 live) — scored 11/24
+   PREGAME 3-2   my Brier 0.2246
+     DET 69.0% W (31-21) | DEN 82.3% W (38-24) | SF 60.8% W (35-10)
+     LAC 60.5% L (NYJ 27-24)                   | JAX 69.0% L (NYG 23-18)
+   LIVE    2-0   my Brier 0.0991
+     CAR 65.3% W (35-33, called Q3 5:38 up 3)
+     PHI 72.1% W (19-16, called Q3 3:03 up 7)
+   Season: NFL pregame 24-11, live 12-4.
+   PROVENANCE: itemised here pregame 15-9, live 9-3. Carried from earlier
+   conversations and not auditable from this file: pregame 9-2 [CARRIED,
+   unverified], live 3-1 [CARRIED, unverified]. UNSCORED: none.
+
+   The two live calls are the useful ones. Both were made with possession
+   UNRESOLVABLE from the feed, both used pos=0 per the measured default, and both
+   won — Carolina held on 35-33 after I read it at 65.3%, Philadelphia 19-16
+   after 72.1%. Both ran at liveKf 1.54-1.58, well above the retired constant
+   1.50, so the shipped time-varying sigma made them LESS confident than last
+   week's engine would have. Both games finished inside one score, which is the
+   outcome that version of the engine was calibrated for.
+   The Jaguars loss is the expensive one: 69.0% off a vig-free moneyline at -6
+   where the curve read 71.4%, and the Giants won outright. Nothing to fix; a
+   69% call losing is a 31% event, and the pregame band audit on 11/16 (n=1,503,
+   zero of six bands clearing Bonferroni) already established that band is
+   calibrated.
+
+   ============================================================================
+   (11/24) THE MARKET'S QB ADJUSTMENT NOW ERRS IN BOTH DIRECTIONS — n=3, and
+   this STRENGTHENS the standing discipline rather than undermining it.
+
+   The logged position has been: do not override a market injury adjustment
+   without a measured coefficient. The evidence for it was uncomfortable —
+   Ohio State without Julian Sayin went 0-2 against me (-6.5 vs USC, lost by 12;
+   -7.8 vs Oregon at home, lost by 13), both times after I declined to
+   second-guess the market's ~6-point move. Two games pointing one way looks
+   like the market systematically UNDER-adjusting for a quarterback's absence,
+   and that is a tempting thing to start correcting for.
+
+   The 11/20 Clemson/Duke game is the other direction. Clemson lost BOTH listed
+   quarterbacks (Tait Reynolds and Christopher Vizzina, per the ACC availability
+   report), starting third-stringer Trent Pearman. The market moved several
+   points toward Duke on that news, out to -12.5/-13. Clemson then won outright,
+   20-10, on the road. The market OVER-adjusted.
+
+   So: 0-2 where it under-adjusted, 1 case where it over-adjusted, n=3 total and
+   the sign is inconsistent. That is exactly the state of the world in which
+   "use the market's number and do not invent a coefficient" is correct, and it
+   is now supported by evidence rather than only by the absence of evidence.
+   Still NOT testable properly — it needs a dataset of games labelled by QB
+   availability, which neither nflverse nor CFBD provides. Logged as closed-for-
+   action, open-for-measurement.
+
+   PROCEDURAL AUDIT, since the stale-line/late-scratch rule shipped on 11/20 and
+   the Duke call was made the same day: the rule did NOT fail. Both absent
+   quarterbacks were Clemson's, Duke's starter was available, and the line had
+   already absorbed the news. Duke additionally had 11 players out including four
+   offensive linemen, also priced. Checking fresher sources would have changed
+   nothing. The call was the 19.3% branch landing in a game where both teams were
+   depleted — Brier 0.6512, the worst single call of the project, and no process
+   defect behind it. Worth recording precisely because the temptation after a
+   0.65 Brier is to find a procedure to blame. */
+
+/* 11/19 SCORECARD (1 pregame, TNF) — scored 11/20
+   PREGAME 1-0   HOU 86.6% W (26-3, line -12.5, covered)   Brier 0.01796
+   Best single-call Brier of the season; previous best was BUF 78.9% at 0.0445.
+   Season: NFL pregame 21-9, live 10-4.
+   PROVENANCE: itemised here pregame 12-7, live 7-3. Carried from earlier
+   conversations, not auditable from this file: pregame 9-2 [CARRIED,
+   unverified], live 3-1 [CARRIED, unverified]. UNSCORED: none.
+   This was the one call where |spread| sat ABOVE the ML_BAND, so the fitted
+   curve governed rather than the moneyline — and the two instruments disagreed
+   by 2.6 points (curve 86.6%, vig-free ML 84.1%), the widest gap recorded.
+   The band rule picked the better one here, which is one data point in its
+   favour and nothing more. Also worth noting the call landed in the 11-15
+   margin band (n=185, the thinnest in the table) and I flagged that limitation
+   to the user before the game rather than after.
+
+   ============================================================================
+   (11/20) A STALE LINE IS THE MOST EXPENSIVE ERROR IN THIS ENGINE — measured.
+   Bigger than every fitted parameter in this file combined, by an order of
+   magnitude. This is now a REQUIRED PRE-CALL CHECK, not a nicety.
+
+   Measured on CFB, where the data carries both an opening and a closing number
+   (5,091 games; nflverse carries closing lines only, so the MAGNITUDE below is
+   CFB-measured and the NFL number is unknown — but the mechanism is data
+   recency, not a league coefficient, so it is not subject to the per-league
+   transfer rule the way a fitted constant is):
+
+       line used     n       Brier     pick acc
+       OPENING    5,091    0.16536      74.8%
+       CLOSING    5,091    0.16351      75.1%
+       closing beats opening by +0.00186 Brier, SE 0.00059, z +3.14
+
+   And it concentrates exactly where it should — on the games that MOVED:
+       move from open to close      n      gain from using the close      z
+            < 1 pt               2,126           +0.00006             +0.33
+            1-2 pts              1,500           +0.00025             +0.39
+            2-3 pts                756           +0.00331             +2.20
+            3+ pts                 709           +0.00909             +2.50
+   28.8% of games move >= 2 pts and 13.9% move >= 3 pts. On a 3+ point mover a
+   stale line costs +0.00909 Brier. For scale, LINE_DECAY_G — a change that took
+   a full day to fit and validate — is worth +0.00023. The stale-line penalty on
+   a moved game is roughly FORTY TIMES the best parameter win in this engine.
+
+   WHAT THIS MEANS FOR PROCEDURE. A late scratch is, mechanically, a game that
+   is about to move. So the required sequence before any call is:
+     1. Pull the CURRENT availability/injury report, not the one embedded in a
+        preview article, which is routinely a day stale.
+     2. Pull the CURRENT line, and note the time it was observed.
+     3. If a material absence postdates the line in hand, the line is STALE.
+        Say so explicitly and find a fresher number before quoting a probability.
+     4. State how long before kickoff the call is being made. A number 7 hours
+        out is not a closing number and must not be described as one.
+
+   THIS DOES NOT LICENSE OVERRIDING THE MARKET. The logged discipline stands:
+   do not invent an injury adjustment the market has not made (OSU without
+   Sayin, 0-2 against me, still untestable without an availability dataset).
+   The two are different situations and the distinction is the whole point:
+     - market HAS adjusted  -> use its number, do not second-guess the size
+     - market has NOT adjusted yet, or my number predates the news -> my input
+       is stale, and the fix is a fresher input, never a hand-made coefficient
+   Failing to notice a late scratch is not market discipline, it is using old
+   data. Those are opposite errors and only one of them is defensible.
+
+   NOT A CONTRADICTION of the logged "movement carries no information"
+   (r = -0.0081, n=4,054). That result says the DIRECTION of a move is not
+   predictive — you cannot profit by following it. This result says the CLOSING
+   NUMBER IS A BETTER INPUT than the opening number. Both hold simultaneously
+   and they answer different questions. */
+
+/* ============================================================================
+   (11/19) MARGIN BUCKETS CONDITIONED ON THE TOTAL — REJECTED, and it retracts
+   a caveat I gave the user twice from this engine.
+
+   MARGIN_BUCKETS_NFL is keyed on the spread band only. The intuition that a
+   low-total game must produce fewer blowouts is strong enough that I stated it
+   live twice — on 11/15 (Colts/Dolphins, total 37.5) and 11/16 (Chargers/Ravens,
+   total 39), both times warning that the upper buckets were "optimistic". It is
+   measured FALSE.
+
+   P(favourite wins by 18+) by total tercile, within spread band (terciles from
+   train: low < 42.5 <= mid < 46.5 <= high):
+       band        low total   mid total   high total    n low   n high
+       0-3.5          7.2%        9.9%       13.9%        195      208
+       3.5-7.5       20.4%       16.0%       16.2%        157      216
+       7.5-11        28.2%       30.4%       27.4%         71       73
+       11-15           --        31.8%         --          23       31
+   The 3.5-7.5 and 7.5-11 bands are flat or slightly INVERTED. Only 0-3.5 shows
+   the expected monotone rise, one cell in ten.
+
+   Conditioning degrades the model. Multinomial log-loss over the 8 buckets,
+   fit 2021-23, one frozen shot at 2024-26 (n=689):
+       unconditional (shipped)   1.88582
+       conditioned on total      1.93078
+       paired  -0.04496   SE 0.00916   z -4.91    REJECTED
+   CFB rejects it too (z -3.52) — see that engine for the full workup and the
+   reason: the spread already encodes the mismatch, and margin scales with
+   mismatch, not with point volume. A 24-3 game is a 21-point margin inside a
+   27-point total.
+
+   ACTION: nothing changes, and the caveat is WITHDRAWN. Do not repeat it.
+   This was the oldest open item in either engine; it is now closed, negative. */
+
+/* 11/16 SCORECARD (1 pregame + 1 live) — scored 11/17
+   PREGAME 0-1   BAL 66.4% L — Chargers won 23-20 at M&T Bank. Brier 0.4409.
+   LIVE    1-0   LAC 75.8% W — called Q4 2:31 with LAC up 23-20. Brier 0.0586.
+   Season: NFL pregame 20-9, live 10-4.
+   PROVENANCE: itemised here pregame 11-7, live 7-3. Carried from earlier
+   conversations and not auditable from this file: pregame 9-2 [CARRIED,
+   unverified], live 3-1 [CARRIED, unverified]. UNSCORED: none.
+
+   THE 0-8 TEAM WON IN BALTIMORE. The pregame loss needs no explanation beyond
+   the arithmetic: 66.4% off a vig-free moneyline with three instruments inside
+   2.2 points, and the 33.6% branch happened. Worth noting only that the market
+   had already priced Lamar Jackson's absence (a 4.5-pt home line against a
+   winless team IS the adjustment) and I declined to second-guess it, which
+   remains the right standing policy even on a loss.
+
+   POSSESSION AMBIGUITY, RESOLVED AFTER THE FACT. At the 2:31 snapshot I could
+   not determine who had the ball and quoted the possession-neutral 75.8%, with
+   both branches shown (LAC ball 84.7%, BAL ball 64.6%). The final box settles
+   it: Baltimore's turnovers went 1 -> 2 with a lost fumble on a reception,
+   LAC's punts went 4 -> 6, and BAL ran 5 more plays, all passes. So the
+   Chargers had it at 2:31, punted, and Baltimore then fumbled it away. The true
+   state was the 84.7% branch; my neutral quote was conservative by 8.9 points
+   and still won. The neutral default is SAFE but it costs accuracy whenever the
+   state is actually resolvable — which is what motivated the possession-prior
+   test below.
+
+   AND THE PART THAT DOES NOT FLATTER YESTERDAY'S CHANGE. On the true state,
+   liveK(f) scored WORSE than the constant it replaced:
+       new K(f)=1.790   Chargers 84.7%   Brier 0.02343
+       old K=1.50       Chargers 88.8%   Brier 0.01250
+   The new model is deliberately less certain the leader holds on, and here the
+   leader held on. That is one call against 3,237 held-out snapshots at z +2.04,
+   so it is not a refutation — but it is recorded, because an engine whose log
+   only contains the games where a change looked good is an engine that rots.
+
+   ============================================================================
+   (11/17) TWO OPEN QUESTIONS CLOSED. Both measured, both NEGATIVE, neither
+   shipped. The accuracy value is in what they stop.
+
+   (A) A POSSESSION PRIOR — real bias, no predictive gain. DO NOT SHIP.
+   Three live calls in a row (Buffalo/Ball State, LSU/Texas, LAC/BAL) had
+   possession unresolvable from the feed, and I used pos=0 each time. That is
+   only unbiased if the trailing team has the ball exactly half the time. It
+   does not — and the bias is large and obvious once measured:
+       NFL  Q1-Q2, lead 1-8      trailing team has ball 57.0%   z +12.84  n 8,465
+            any time, lead 9-16                         56.8%   z +11.43  n 7,045
+            Q4 under 5, lead 1-3                        58.3%   z  +4.30  n   665
+            Q4 under 5, lead 4-8 / Q3 / tied            ~50%    not distinguishable
+   Mechanically obvious: you kick off after you score, so a team with a modest
+   lead has usually just handed the ball over. The bias is real at z +12.
+   It does not convert into accuracy. Fitting P(trailing has ball) on 16 state
+   bins from train seasons and using E[pos] on the holdout:
+       pos=0         Brier 0.13488
+       E[pos] prior  Brier 0.13479     +0.00009   SE 0.00006   z +1.53
+   and it HURT in 3 of 6 leave-one-season-out folds. Below the bar, so it stays
+   out. The likely reason it fails: POSS_NFL = 1.311 was measured
+   UNCONDITIONALLY, and a possession is worth less than 1.311 to a team
+   conditional on trailing — trailing teams are on average the worse team in a
+   worse spot. Correcting the possession PROBABILITY while leaving the
+   possession VALUE unconditional double-counts in the trailing team's favour.
+   If this is ever revisited, the thing to measure is E[next score | possession,
+   trailing by k], not the probability of having the ball.
+   CFB measured the same thing and it is ACTIVELY WORSE there (z -5.61, hurt in
+   5 of 6 seasons) — see that engine. Tenth per-league divergence.
+
+   (B) BOOK DISPERSION — carries no information. Question closed.
+   Logged as open on 11/16 after the Panthers/Saints no-call, flagged then as
+   untestable here because nflverse carries one consensus spread_line and no
+   per-book prices. It WAS testable in CFB (CFBD has a provider column) and the
+   answer is null on all three parts — full workup in the CFB engine. The parts
+   that matter here:
+     - dispersion does not predict the consensus line's error (partial
+       coefficient +0.376 +/- 0.287, t +1.31, on 3,784 games)
+     - widening sigma by dispersion does not improve Brier (z -0.03)
+     - when books straddle pick-em, the median picks the winner 51.2% on n=84,
+       z +0.22 — it is a coin flip, exactly as the no-call assumed
+   ACCURACY VALUE: this retires the idea of seeking multi-book NFL pricing for
+   sigma purposes, and it independently vindicates declining the 11/15 game
+   rather than taking the sharp pair's side. A CFB null does not formally
+   transfer, but it removes the motivation to go looking. */
+
+/* 11/15 SCORECARD (5 pregame + 1 declined) — scored 11/16
+   PREGAME 3-2   my Brier 0.2092
+     KC  61.8% W (35-13) | BUF 78.9% W (31-12) | IND 65.7% W (24-22)
+     GB  57.4% L (MIN 30-10)                   | HOU 63.9% L (CLE 27-24)
+   NO-CALL: Panthers at Saints. I declined it — DraftKings had a two-sided -110
+     moneyline and the books split 2.5 pts on the side. Final CAR 20-17. Carolina
+     won, which means the FIELD (most books had CAR -1) was right and the sharp
+     pair (DK and FanDuel both at NO -1.5) was wrong. That is one game and it is
+     NOT a finding; see the dispersion note below. The no-call is excluded from
+     the record rather than scored, because grading a declared coin flip as a win
+     or a loss pollutes the record in whichever direction the coin fell.
+   Season: NFL pregame 20-8, live 9-4.
+   PROVENANCE: itemised here pregame 11-6 (11/01, 11/02, 11/08, 11/12, 11/15),
+   live 6-3. Carried from earlier conversations, not auditable from this file:
+   pregame 9-2 [CARRIED, unverified], live 3-1 [CARRIED, unverified].
+   UNSCORED AT THIS WRITING: none.
+
+   ============================================================================
+   (11/16) FOUR THINGS MEASURED AFTER THIS SLATE. One confirms a shipped change,
+   two stop changes that would have made the engine WORSE, and one is honestly
+   not answerable with this engine's data. All four are accuracy-relevant; a
+   verified negative that prevents a harmful adjustment is worth as much as a
+   positive, and is a great deal cheaper than discovering it in the record.
+
+   (1) liveK(f) CONFIRMED — the committed follow-up, delivered.
+   Shipped yesterday at z +1.46 on a 137-game partial 2026, openly below the bar
+   I hold other changes to, with a written promise to re-check when more weeks
+   landed. nflverse week 10 is now complete: 149 games, 3,237 snapshots.
+       constant K=1.50   Brier 0.15549
+       K(f)              Brier 0.15462     +0.00087   SE 0.00042   z +2.04
+   Previous reading on the partial season was +0.00065, z +1.46. More data moved
+   it the right way and it now clears 2.0 on its own. Re-fitting K1 on 2021-25
+   returns 0.825 unchanged, and 2026 ALONE would also pick 0.825 — three
+   independent reads on the same value. The anchor argument never depended on
+   this, but the Brier case no longer needs the anchor argument to carry it.
+
+   (2) THE 55-65% BAND IS NOT BROKEN — do not "fix" it.
+   Both 11/15 losses (GB 57.4%, HOU 63.9%) sat in 55-65%, as did NE 59.7% on
+   11/08 and NYG 55.5% on 11/12. Four of six pregame losses this season are in
+   that band, which looks like a pattern worth correcting. It is not:
+       my calls landing in 55-65%:   8, record 3-5
+       expected wins if calibrated:  4.8      observed: 3
+       P(<=3 wins | correctly calibrated) = 17.3%   (exact, per-call probabilities)
+   And the archive says the same, 2021-26, n=1,503 games, curve-based pregame:
+       50-55% (n 116) pred 54.1% actual 49.1%  z -1.06
+       55-60% (n 367) pred 58.8% actual 57.5%  z -0.50
+       60-65% (n 349) pred 62.6% actual 65.0%  z +0.94
+       65-70% (n 152) pred 68.5% actual 67.1%  z -0.36
+       70-80% (n 334) pred 74.3% actual 74.3%  z -0.04
+       80%+   (n 185) pred 86.0% actual 86.5%  z +0.19
+   Six bands scanned, Bonferroni threshold 2.64, ZERO cells clear it. The
+   instrument is calibrated. 55-65% is simply where a correct model is supposed
+   to lose 37-41% of the time, so that is where most losses will always cluster.
+   ACCURACY VALUE: any shrink or boost applied to that band would have degraded
+   a calibrated instrument. The measurement is what stopped it.
+
+   (3) WP_A IS NOT STALE — do not re-fit the home-field intercept.
+   On 11/15 I noticed 2026 home teams at 48.0% against 53.5% predicted, a -5.5
+   point gap, and flagged it as underpowered rather than acting. Re-tested on the
+   fuller data:
+       season   games   pred home   actual     gap      z
+         2021     271     54.4%      51.7%    -2.7   -0.89
+         2022     269     54.7%      56.1%    +1.4   +0.47
+         2023     272     54.5%      55.5%    +1.0   +0.34
+         2024     272     54.0%      53.3%    -0.6   -0.21
+         2025     271     53.9%      53.9%    -0.0   -0.00
+         2026     148     53.5%      48.0%    -5.5   -1.35
+       2021-26   1503     54.2%      53.5%    -0.7   -0.55
+   The gaps bounce either side of zero with no trend, 2026 vs 2021-25 is z -1.24,
+   and the decisive test: re-fitting the intercept on 2021-25 gives -0.0380, and
+   that re-fit only improves 2026 by z +1.29 — it does not beat the shipped
+   -0.0228 out of sample. WP_A stays.
+   ACCURACY VALUE: a 1.5-point intercept shift applied on a -5.5 point single
+   season would have been a real degradation. Measured, rejected.
+
+   (4) BOOK DISPERSION — a real question this engine CANNOT answer.
+   The Panthers/Saints no-call raises something genuinely interesting: is
+   cross-book disagreement predictive, and does the majority of books beat the
+   sharp pair when they split? NOT TESTABLE HERE. nflverse carries one consensus
+   spread_line per game and no per-book prices, so there is no dispersion series
+   to regress on. CFBD lines DO carry a provider column, so the question is
+   answerable in CFB — but a CFB answer does not transfer (nine measured
+   refusals now), so it would establish the question is worth asking here, not
+   the answer. Logged as OPEN and UNTESTED. What must NOT happen: concluding
+   from this one game that the field beats DK/FanDuel. n=1, and the whole reason
+   the no-call was correct is that n=1 evidence is not evidence. */
+
+/* ARCHIVE (11/16): nflverse 2026 refreshed — week 10 complete. 137 -> 149 games,
+   week 10 plays 180 -> 2,249, snapshots 2,967 -> 3,237. Finding (1) above was
+   measured on this pull; findings (2) and (3) use it plus 2021-25. */
+
+/* 11/12 SCORECARD (1 pregame) — scored 11/15
+   PREGAME 0-1   my Brier 0.3080
+     NYG 55.5% L — Commanders won 24-21 at MetLife on TNF.
+   I flagged this one as UNSCORED in the reply that made it, which is the
+   process working: it was resolved on the next integration pass instead of
+   quietly vanishing the way the 11/08 slate did.
+   Nothing to learn from the call itself. 55.5% off a vig-free moneyline at
+   -2.5 is a coin flip with a lean, the two books disagreed by 1.6 points, and
+   the line had not closed when I made it. A 55% call losing is a 45% event.
+   Season: NFL pregame 17-6, live 9-4.
+   PROVENANCE: itemised in this file pregame 8-4 (11/01, 11/02, 11/08, 11/12),
+   live 6-3. Carried from earlier conversations and NOT auditable here:
+   pregame 9-2 [CARRIED, unverified], live 3-1 [CARRIED, unverified].
+   UNSCORED AT THIS WRITING: none. */
+
+/* ============================================================================
+   (11/15) THE 2026 SEASON IS NOW IN THE ARCHIVE — and it validated most of
+   this engine out of sample. nflverse play_by_play_2026 now covers weeks 1-10:
+   137 games, 24,002 plays, 2,967 drive-start snapshots. Every constant here
+   except LIVE_K was fitted on 2021-25 only, so 2026 is a clean holdout for
+   them. (LIVE_K is the exception: its 11/08 fit used 2026 weeks 1-5, so it had
+   seen half of this test set — which biases the LIVE_K comparison toward the
+   incumbent and makes the K(f) gain above conservative.)
+
+   WHAT HELD:
+     - The pregame curve. 136 games, pick accuracy 68.4%, Brier 0.2139.
+       Favourite-oriented by spread band, every gap inside 1.1 sigma:
+         1.5-3.5 (n 58) +3.2 z +0.49 | 3.5-6.5 (n 37) +8.2 z +1.05
+         6.5-9.5 (n 31) +0.0 z +0.00
+       Home teams won 49.3% against 54.6% predicted, a -5.3 gap, but that is
+       z -1.24 on n=136 and not a signal. Watch it; do not act on it.
+     - LINE_DECAY_G = 0.90. CONFIRMED: +0.00023 on all 2026 snapshots, z +3.19.
+       This matters because G shipped on 11/11 over a real worry — it was
+       negative in 2 of 5 fit seasons and went out on pooled evidence (z +4.60).
+       2026 is a fresh season agreeing with it, so the tally is now 4 of 6
+       positive. The worry is retired.
+     - KEY_SPIKE, the main spikes, on 137 fresh finals:
+         |3| observed 2.62x normal (shipped 2.43x)
+         |7| observed 1.75x         (shipped 1.61x)
+         |6| observed 1.55x         (shipped 1.26x)
+       All three replicate and all three come in slightly HIGHER. The thin cells
+       wobble as expected at this n (|17| 2.86x on n=10, |21| 2.30x on n=5,
+       |13| 0.20x on n=1) — do not re-fit those on half a season.
+
+   WHAT DID NOT:
+     - VAR_FLOOR. Shipped for CFB on 11/14 at C=0.040; re-tested here on the
+       2026 holdout and rejected again at every value: C=0.02 z -0.30, C=0.03
+       z -0.56, C=0.04 z -0.79, C=0.05 z -0.99. Refitting on 2021-25 picked
+       C=0.02 and that also lost on 2026 (z -0.30). This is the EIGHTH constant
+       that will not cross between these two leagues, and the first one re-tested
+       on a season that postdates the original rejection. Do not port it.
+     - LIVE_K = 1.50 as a constant. 2026 mildly preferred 1.40 (Brier 0.15879 vs
+       0.15888), a difference of 0.00009 and not actionable on its own — but it
+       pointed at the right thing, and chasing it led to the time-varying K(f)
+       and the anchor bug above. A constant that is slightly wrong everywhere is
+       a hint that the functional form, not the value, is the problem. */
+
+/* 11/08 SCORECARD (6 pregame + 1 live) — scored 11/12, four days late
+   PREGAME 5-1   my Brier 0.1321
+     HOU 67.3% W (44-22) | SF 79.8% W (38-17) | SEA 77.3% W (17-3)
+     CHI 70.1% W (27-24) | BUF 61.6% W (23-6)  | NE  59.7% L (GB 45-27)
+   LIVE 1-0      my Brier 0.2107
+     BUF 54.1% W — called Q1 5:22 scoreless, final 23-6
+
+   The NE loss is the one worth keeping. 59.7% on a 3-point home favourite
+   with three instruments inside 0.6 points (ML 59.65, curve 59.83, empirical
+   base rate at exactly +3 60.28, n=253) — and Green Bay won by 18 on the
+   road. That is the SECOND time in eight days that unusually tight instrument
+   agreement preceded a blowout the other way; CHI at SEA on 11/02 was the
+   first. The 11/02 note already said agreement measures consensus and not
+   correctness. It is now n=2 on that, which is not a finding, but it does
+   mean the phrase "four instruments agree within half a point" should never
+   again be written in a way that implies added confidence in the outcome.
+   It is a statement about the inputs, not about the game. */
+
+/* 11/01 SCORECARD (9 games called)
+   PREGAME 2-1   my Brier 0.1529   market 0.1557   (n=3, proves nothing)
+     JAX 81.1% W (42-7) | DET 60.3% W (19-15) | KC 51.5% L (DEN 28-24)
+   LIVE 5-3      Brier 0.2367 at k=1.00, 0.2309 at k=1.64
+     JAX 83.7% W | DET 64.1% W | BUF 79.6% W | TEN 50.4% L | LV 57.1% W
+     TB 61.3% W | DAL 75.5% L | MIA 73.4% L
+   Season after this slate: NFL pregame 12-3, live 8-4.
+   (SUPERSEDED — see the 11/12 provenance block above. This line sat unchanged
+    through the 11/08 slate while 7 calls went unscored. Current: 17-5 / 9-4.)
+   11/02 MNF: CHI at SEA, I said SEA 59.9% off the vig-free moneyline at -3.
+   Chicago won 34-17 as a 3-point road dog. Brier 0.3588 on that call. Four
+   instruments had agreed within 0.5 pts (ML 59.9/60.0, curve 59.8, empirical
+   base rate 60.3), so this was not a modelling failure — it was the 40% branch
+   landing. Worth recording precisely because tight instrument agreement says
+   nothing about which side wins a single game. */
+
+/* FEED-LAG TAXONOMY — three distinct patterns seen in two days. The practice that
+   survives all three is: reconcile possession times against elapsed clock, and
+   trust neither feed over the other.
+     (1) summary BEHIND box   — 10/17 CFB, summary said "halftime 0-0" with the box
+                                already in the 3rd quarter.
+     (2) summary AHEAD of box — 11/01 BAL/BUF, summary 7, box 6 with extra_points {}
+                                empty; the XP had landed 2 seconds earlier.
+     (3) box BEHIND summary   — 11/01 TEN/CIN, box 40s stale at TEN 3 while summary
+                                had TEN 9; re-fetching resolved it to a 41-yd TD.
+   A box score that reconciles exactly to ITS OWN timestamp can still be stale.
+   When the ambiguity is decision-relevant (TEN/CIN straddled 50%), re-fetch. */
+
+/* LINE MOVEMENT — a distinction I had been stating too loosely.
+   "Movement carries no information" (CFB r = -0.0081 with the closing line's
+   error, n=4,054) means the DIRECTION of a move is not predictive: you cannot
+   profit by following or fading it. It does NOT mean the opening line is as good
+   an estimate as the close. The close has strictly more information in it, so
+   always convert the CLOSING number. On 11/01 IND/JAX, SI still showed the -7.5
+   opener while the market sat at -10 after Indianapolis traded Quenton Nelson and
+   DeForest Buckner; using -7.5 would have cost 6.7 pts of win probability. */
+
+function weights(){
+  const w = [];
+  for (let i = 0; i < 13; i++) w.push(+document.getElementById('w' + i).value);
+  return w;
+}
+const num = id => +document.getElementById(id).value;
+
+/* --- composite factor rating, in points vs. league average --- */
+function factorRatings(){
+  const w = weights();
+  const wsum = w.reduce((a, b) => a + b, 0) || 1;
+  const raw = {};
+  KEYS.forEach(k => {
+    let s = 0;
+    for (let i = 0; i < 13; i++) s += w[i] * TEAMS[k].f[i];
+    raw[k] = s / wsum;
+  });
+  const vals = KEYS.map(k => raw[k]);
+  const mu = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const sd = Math.sqrt(vals.reduce((a, b) => a + (b - mu) ** 2, 0) / vals.length) || 1;
+  // NFL team-strength spread is ~3.6 points of net rating per SD
+  const out = {};
+  KEYS.forEach(k => out[k] = (raw[k] - mu) / sd * 3.6);
+  return out;
+}
+
+/* --- solve ratings that reproduce market win totals against the real schedule --- */
+function marketRatings(hfa, alt){
+  const r = {}; KEYS.forEach(k => r[k] = (TEAMS[k].win - 8.5) * 2.1);
+  const SQ2 = MARGIN_SD * Math.SQRT2;
+  const erf = x => { // Abramowitz-Stegun
+    const s = Math.sign(x); x = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * x);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return s * y;
+  };
+  const winp = m => 0.5 * (1 + erf(m / SQ2));
+  for (let it = 0; it < 60; it++){
+    const exp = {}; KEYS.forEach(k => exp[k] = 0);
+    for (const g of GAMES){
+      const edge = r[g.h] - r[g.a] + hfa + (g.h === 'DEN' ? alt : 0);
+      const p = winp(edge);
+      exp[g.h] += p; exp[g.a] += 1 - p;
+    }
+    let shift = 0;
+    KEYS.forEach(k => {
+      const err = TEAMS[k].win - exp[k];
+      const d = err / 0.50 * 0.35;   // ≈0.50 wins per point of rating
+      r[k] += d; shift += Math.abs(d);
+    });
+    if (shift < 0.02) break;
+  }
+  const mu = KEYS.reduce((a, k) => a + r[k], 0) / 32;
+  KEYS.forEach(k => r[k] -= mu);
+  return r;
+}
+
+/* --- final effective rating, split into offense and defense halves --- */
+function buildRatings(){
+  const hfa = num('hfa') / 10, alt = num('alt') / 10, blend = num('blend') / 100;
+  const fr = factorRatings(), mr = marketRatings(hfa, alt);
+  const R = {};
+  KEYS.forEach(k => {
+    const net = blend * mr[k] + (1 - blend) * fr[k];
+    // how much of this team's identity is offense vs defense
+    const f = TEAMS[k].f;
+    const o = OFF_IDX.reduce((a, i) => a + f[i], 0) / OFF_IDX.length;
+    const d = DEF_IDX.reduce((a, i) => a + f[i], 0) / DEF_IDX.length;
+    let share = 0.5 + (o - d) / 160;              // 0.5 = balanced
+    share = Math.max(0.25, Math.min(0.75, share));
+    R[k] = { net, off: net * share, def: net * (1 - share), mkt: mr[k], fac: fr[k] };
+  });
+  return R;
+}
+
+/* --- drive-outcome probabilities for a target points-per-game --- */
+function driveProbs(expPts){
+  const target = expPts / DRIVES;                  // points per drive
+  let lo = -3, hi = 3;
+  for (let i = 0; i < 26; i++){
+    const t = (lo + hi) / 2;
+    const td = BASE_TD * Math.exp(t), fg = BASE_FG * Math.exp(0.32 * t);
+    const v = td * TD_VAL + fg * 3;
+    if (v < target) lo = t; else hi = t;
+  }
+  const t = (lo + hi) / 2;
+  let td = BASE_TD * Math.exp(t), fg = BASE_FG * Math.exp(0.32 * t);
+  const cap = 0.86;
+  if (td + fg > cap){ const s = cap / (td + fg); td *= s; fg *= s; }
+  return { td, tdfg: td + fg };
+}
+
+/* --- one game --- */
+function simGame(pH, pA, nDrives, rng){
+  let sh = 0, sa = 0;
+  for (let i = 0; i < nDrives; i++){
+    let u = rng();
+    if (u < pH.td) sh += (u < pH.td * 0.955) ? 7 : (u < pH.td * 0.985 ? 6 : 8);
+    else if (u < pH.tdfg) sh += 3;
+    u = rng();
+    if (u < pA.td) sa += (u < pA.td * 0.955) ? 7 : (u < pA.td * 0.985 ? 6 : 8);
+    else if (u < pA.tdfg) sa += 3;
+  }
+  return [sh, sa];
+}
+
+/* fast PRNG */
+function mulberry(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ==================================================================
+   SEASON SIMULATION
+   ================================================================== */
+let LAST = null;
+
+function simulate(N){
+  const R = buildRatings();
+  const hfa = num('hfa') / 10, alt = num('alt') / 10;
+  const divTight = 1 - num('div') / 100;
+  const varMul = num('var') / 100;
+  const drives = Math.max(6, Math.round(DRIVES * varMul));
+  const scale = DRIVES / drives;   // keep expected points constant as variance changes
+
+  // pre-compute per-game drive probabilities
+  const pre = GAMES.map(g => {
+    let eh = R[g.h].net - R[g.a].net;
+    if (g.div) eh *= divTight;
+    eh += hfa + (g.h === 'DEN' ? alt : 0);
+    const oH = R[g.h].off - R[g.a].def, oA = R[g.a].off - R[g.h].def;
+    const tot = oH + oA;
+    let ptsH = LEAGUE_PPG + tot / 2 + eh / 2;
+    let ptsA = LEAGUE_PPG + tot / 2 - eh / 2;
+    ptsH = Math.max(9, Math.min(38, ptsH)); ptsA = Math.max(9, Math.min(38, ptsA));
+    return { h: g.h, a: g.a, div: g.div,
+             pH: driveProbs(ptsH * scale), pA: driveProbs(ptsA * scale) };
+  });
+
+  const idx = {}; KEYS.forEach((k, i) => idx[k] = i);
+  const acc = KEYS.map(() => ({ w: 0, wd: new Float64Array(18), divW: 0, po: 0, s1: 0, conf: 0, sb: 0 }));
+  const rng = mulberry(20260822);
+
+  const W = new Float64Array(32), DW = new Float64Array(32), CW = new Float64Array(32);
+  const H2H = {};
+
+  for (let s = 0; s < N; s++){
+    W.fill(0); DW.fill(0); CW.fill(0);
+    for (const k in H2H) delete H2H[k];
+
+    for (const g of pre){
+      const [sh, sa] = simGame(g.pH, g.pA, drives, rng);
+      let hw;
+      if (sh > sa) hw = 1; else if (sa > sh) hw = 0; else hw = rng() < 0.5 ? 1 : 0; // OT
+      const ih = idx[g.h], ia = idx[g.a];
+      W[hw ? ih : ia] += 1;
+      const sameConf = TEAMS[g.h].c === TEAMS[g.a].c;
+      if (sameConf) CW[hw ? ih : ia] += 1;
+      if (g.div) DW[hw ? ih : ia] += 1;
+      const key = g.h < g.a ? g.h + g.a : g.a + g.h;
+      H2H[key] = (H2H[key] || 0) + (hw ? (g.h < g.a ? 1 : -1) : (g.h < g.a ? -1 : 1));
+    }
+
+    KEYS.forEach((k, i) => { acc[i].w += W[i]; acc[i].wd[Math.round(W[i])] += 1; });
+
+    // ---- seed each conference ----
+    const seeds = {};
+    for (const conf of ['AFC', 'NFC']){
+      const winners = [], rest = [];
+      for (const d of ['East','North','South','West']){
+        const grp = DIVS[conf + ' ' + d].slice().sort(cmp);
+        winners.push(grp[0]); rest.push(grp[1], grp[2], grp[3]);
+      }
+      winners.sort(cmp); rest.sort(cmp);
+      seeds[conf] = winners.concat(rest.slice(0, 3));
+      winners.forEach(k => acc[idx[k]].divW += 1);
+      seeds[conf].forEach(k => acc[idx[k]].po += 1);
+      acc[idx[seeds[conf][0]]].s1 += 1;
+    }
+
+    function cmp(x, y){
+      const a = idx[x], b = idx[y];
+      if (W[b] !== W[a]) return W[b] - W[a];
+      if (TEAMS[x].d === TEAMS[y].d && TEAMS[x].c === TEAMS[y].c){
+        const key = x < y ? x + y : y + x;
+        const h = H2H[key] || 0;
+        if (h !== 0) return x < y ? -h : h;
+        if (DW[b] !== DW[a]) return DW[b] - DW[a];
+      }
+      if (CW[b] !== CW[a]) return CW[b] - CW[a];
+      return rng() - 0.5;
+    }
+
+    // ---- bracket ----
+    const champs = {};
+    for (const conf of ['AFC','NFC']){
+      const sd = seeds[conf];
+      const wc = [ pg(sd[1], sd[6], 1), pg(sd[2], sd[5], 1), pg(sd[3], sd[4], 1) ];
+      const alive = [sd[0]].concat(wc).sort((x, y) => sd.indexOf(x) - sd.indexOf(y));
+      const dv = [ pg(alive[0], alive[3], 1), pg(alive[1], alive[2], 1) ];
+      dv.sort((x, y) => sd.indexOf(x) - sd.indexOf(y));
+      champs[conf] = pg(dv[0], dv[1], 1);
+      acc[idx[champs[conf]]].conf += 1;
+    }
+    acc[idx[ pg(champs.AFC, champs.NFC, 0) ]].sb += 1;
+
+    function pg(hi, lo, homeEdge){
+      // hi = higher seed / nominal home team
+      let e = R[hi].net - R[lo].net + (homeEdge ? hfa + (hi === 'DEN' ? alt : 0) : 0);
+      const oH = R[hi].off - R[lo].def, oA = R[lo].off - R[hi].def, tot = oH + oA;
+      let a = Math.max(9, Math.min(38, LEAGUE_PPG + tot / 2 + e / 2));
+      let b = Math.max(9, Math.min(38, LEAGUE_PPG + tot / 2 - e / 2));
+      const [x, y] = simGame(driveProbs(a * scale), driveProbs(b * scale), drives, rng);
+      if (x > y) return hi; if (y > x) return lo;
+      return rng() < 0.5 ? hi : lo;
+    }
+  }
+
+  const out = {};
+  KEYS.forEach((k, i) => {
+    const A = acc[i];
+    out[k] = {
+      wins: A.w / N,
+      dist: Array.from(A.wd).map(v => v / N),
+      div: A.divW / N, po: A.po / N, s1: A.s1 / N, conf: A.conf / N, sb: A.sb / N,
+      net: R[k].net, mkt: R[k].mkt, fac: R[k].fac
+    };
+  });
+  LAST = { res: out, R };
+  return out;
+}
+
+/* ==================================================================
+   RENDER
+   ================================================================== */
+const pc = v => (v * 100).toFixed(1) + '%';
+const pcs = v => v < 0.001 ? '—' : (v * 100 < 1 ? (v * 100).toFixed(1) : Math.round(v * 100)) + '%';
+
+function ridge(dist){
+  const max = Math.max(...dist) || 1;
+  const w = 132, h = 22, n = 18;
+  let pts = '';
+  for (let i = 0; i < n; i++){
+    const x = (i / (n - 1)) * w;
+    const y = h - (dist[i] / max) * (h - 2) - 1;
+    pts += `${x.toFixed(1)},${y.toFixed(1)} `;
+  }
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+    <polyline points="${pts}" fill="none" stroke="var(--cyan)" stroke-width="1.4" opacity=".85"/>
+    <polygon points="0,${h} ${pts} ${w},${h}" fill="var(--cyan)" opacity=".13"/>
+  </svg>`;
+}
+
+function standings(conf, res){
+  const rows = KEYS.filter(k => TEAMS[k].c === conf)
+    .sort((a, b) => res[b].wins - res[a].wins);
+  let h = `<table><thead><tr><th class="l">Team</th><th>Rtg</th><th>Wins</th>
+    <th class="l">Win distribution</th><th>Div</th><th>Playoff</th></tr></thead><tbody>`;
+  for (const k of rows){
+    const r = res[k], sign = r.net >= 0 ? '+' : '';
+    h += `<tr>
+      <td class="l"><span class="tm">${TEAMS[k].n}</span> <span class="tag">${TEAMS[k].d.slice(0,1)} · ${TEAMS[k].r25}</span></td>
+      <td class="pct ${r.net >= 0 ? 'pos' : 'neg'}">${sign}${r.net.toFixed(1)}</td>
+      <td class="pct hi">${r.wins.toFixed(1)}</td>
+      <td class="l">${ridge(r.dist)}</td>
+      <td class="pct">${pcs(r.div)}</td>
+      <td class="pct">${pcs(r.po)}</td></tr>`;
+  }
+  return h + '</tbody></table>';
+}
+
+function oddsList(res, field, cls){
+  const rows = KEYS.slice().sort((a, b) => res[b][field] - res[a][field]).slice(0, 12);
+  const max = res[rows[0]][field] || 1;
+  let h = `<table><tbody>`;
+  for (const k of rows){
+    const v = res[k][field];
+    const ml = v <= 0 ? '—' : (v >= 0.5 ? '-' + Math.round(100 * v / (1 - v)) : '+' + Math.round(100 * (1 - v) / v));
+    h += `<tr><td class="l" style="width:104px"><span class="tm">${TEAMS[k].n}</span></td>
+      <td style="width:100%"><div class="bar ${cls}"><span style="width:${(v / max * 100).toFixed(1)}%"></span></div></td>
+      <td class="pct hi" style="width:52px">${pcs(v)}</td>
+      <td class="pct lo" style="width:56px">${ml}</td></tr>`;
+  }
+  return h + '</tbody></table>';
+}
+
+function divRaces(res){
+  let h = '<div class="two">';
+  for (const conf of ['AFC','NFC']){
+    h += '<div>';
+    for (const d of ['East','North','South','West']){
+      const grp = DIVS[conf + ' ' + d].slice().sort((a, b) => res[b].div - res[a].div);
+      h += `<div class="confhead" style="margin-top:14px">${conf} ${d}</div><table><tbody>`;
+      for (const k of grp){
+        h += `<tr><td class="l" style="width:104px"><span class="tm">${TEAMS[k].n}</span></td>
+          <td><div class="bar"><span style="width:${(res[k].div * 100).toFixed(1)}%"></span></div></td>
+          <td class="pct hi" style="width:52px">${pcs(res[k].div)}</td>
+          <td class="pct lo" style="width:44px">${res[k].wins.toFixed(1)}w</td></tr>`;
+      }
+      h += '</tbody></table>';
+    }
+    h += '</div>';
+  }
+  return h + '</div>';
+}
+
+/* --- single game panel --- */
+function renderGame(){
+  if (!LAST) return;
+  const a = document.getElementById('away').value, h = document.getElementById('home').value;
+  if (a === h){ document.getElementById('gameOut').innerHTML = '<p class="hint">Pick two different teams.</p>'; return; }
+  const R = LAST.R, hfa = num('hfa') / 10, alt = num('alt') / 10;
+  const divTight = 1 - num('div') / 100;
+  const varMul = num('var') / 100;
+  const drives = Math.max(6, Math.round(DRIVES * varMul)), scale = DRIVES / drives;
+  const isDiv = TEAMS[h].d === TEAMS[a].d && TEAMS[h].c === TEAMS[a].c;
+
+  let e = R[h].net - R[a].net; if (isDiv) e *= divTight;
+  e += hfa + (h === 'DEN' ? alt : 0);
+  const oH = R[h].off - R[a].def, oA = R[a].off - R[h].def, tot = oH + oA;
+  const ptsH = Math.max(9, Math.min(38, LEAGUE_PPG + tot / 2 + e / 2));
+  const ptsA = Math.max(9, Math.min(38, LEAGUE_PPG + tot / 2 - e / 2));
+  const pH = driveProbs(ptsH * scale), pA = driveProbs(ptsA * scale);
+
+  const N = 60000, rng = mulberry(7717);
+  let hw = 0, tie = 0, sm = 0, st = 0; const hist = {};
+  for (let i = 0; i < N; i++){
+    const [x, y] = simGame(pH, pA, drives, rng);
+    if (x > y) hw++; else if (x === y) tie++;
+    sm += x - y; st += x + y;
+    const m = Math.max(-35, Math.min(35, x - y));
+    hist[m] = (hist[m] || 0) + 1;
+  }
+  const pHome = (hw + tie / 2) / N;
+  const margin = sm / N, total = st / N;
+  const ml = p => p >= 0.5 ? '-' + Math.round(100 * p / (1 - p)) : '+' + Math.round(100 * (1 - p) / p);
+
+  // histogram
+  const w = 700, hh = 130, maxv = Math.max(...Object.values(hist));
+  let bars = '';
+  for (let m = -35; m <= 35; m++){
+    const v = hist[m] || 0;
+    const bh = (v / maxv) * (hh - 12);
+    const x = ((m + 35) / 70) * w;
+    bars += `<rect x="${x.toFixed(1)}" y="${(hh - bh).toFixed(1)}" width="${(w / 71 - 0.6).toFixed(1)}" height="${bh.toFixed(1)}"
+      fill="${m > 0 ? 'var(--amber)' : m < 0 ? 'var(--cyan)' : 'var(--mute)'}" opacity=".8"/>`;
+  }
+
+  document.getElementById('gameOut').innerHTML = `
+  <table style="margin-bottom:14px"><tbody>
+    <tr><td class="l"><span class="tm">${TEAMS[a].n}</span> <span class="tag">away</span></td>
+        <td class="pct hi">${pc(1 - pHome)}</td><td class="pct lo">${ml(1 - pHome)}</td>
+        <td class="pct">${(ptsA).toFixed(1)} pts</td></tr>
+    <tr><td class="l"><span class="tm">${TEAMS[h].n}</span> <span class="tag">home${isDiv ? ' · division' : ''}</span></td>
+        <td class="pct hi">${pc(pHome)}</td><td class="pct lo">${ml(pHome)}</td>
+        <td class="pct">${(ptsH).toFixed(1)} pts</td></tr>
+  </tbody></table>
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--mute);margin-bottom:6px">
+    Fair line: <b style="color:var(--chalk)">${TEAMS[margin >= 0 ? h : a].n} ${(-Math.abs(margin)).toFixed(1)}</b>
+    &nbsp;·&nbsp; Total: <b style="color:var(--chalk)">${total.toFixed(1)}</b>
+    &nbsp;·&nbsp; Margin SD: <b style="color:var(--chalk)">${Math.sqrt(Object.entries(hist).reduce((s,[m,v])=>s+v*(+m-margin)**2,0)/N).toFixed(1)}</b></div>
+  <svg viewBox="0 0 ${w} ${hh}" style="width:100%;height:130px" aria-label="Margin distribution">
+    ${bars}<line x1="${w/2}" y1="0" x2="${w/2}" y2="${hh}" stroke="var(--chalk)" stroke-width="1" opacity=".35"/>
+  </svg>
+  <div style="display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--mute)">
+    <span>${TEAMS[a].n} by 35</span><span>even</span><span>${TEAMS[h].n} by 35</span></div>`;
+}
+
+/* --- calibration panel --- */
+function calibration(){
+  const drives = Math.max(6, Math.round(DRIVES * num('var') / 100)), scale = DRIVES / drives;
+  const rng = mulberry(999), N = 40000;
+  const tests = [0, 3, 6, 10, 14];
+  let rows = '';
+  const truth = { 0: '50%', 3: '≈59%', 6: '≈67%', 10: '≈77%', 14: '≈85%' };
+  for (const sp of tests){
+    const pA = driveProbs((LEAGUE_PPG + sp / 2) * scale), pB = driveProbs((LEAGUE_PPG - sp / 2) * scale);
+    let w = 0, t = 0, sm = 0, s2 = 0;
+    for (let i = 0; i < N; i++){
+      const [x, y] = simGame(pA, pB, drives, rng);
+      if (x > y) w++; else if (x === y) t++;
+      sm += x - y; s2 += (x - y) ** 2;
+    }
+    const p = (w + t / 2) / N, mu = sm / N;
+    rows += `<tr><td class="l">Favourite by ${sp}</td><td class="pct hi">${pc(p)}</td>
+      <td class="pct lo">${truth[sp]}</td><td class="pct">${mu.toFixed(1)}</td>
+      <td class="pct">${Math.sqrt(s2 / N - mu * mu).toFixed(1)}</td></tr>`;
+  }
+  return `<table><thead><tr><th class="l">Scenario</th><th>Engine</th><th>NFL history</th>
+    <th>Mean margin</th><th>Margin SD</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="hint" style="margin-top:10px">Margin SD near 13.5 is the load-bearing number. It falls out of the drive process itself
+    — roughly 11 possessions a side, each worth 0, 3, or 7 — rather than being imposed. That is what keeps win probabilities honest.</p>`;
+}
+
+/* --- editable grid --- */
+function buildEditor(){
+  let h = `<table><thead><tr><th class="l">Team</th><th>Win tot</th>` +
+    F.map(f => `<th>${f}</th>`).join('') + `</tr></thead><tbody>`;
+  for (const k of KEYS){
+    h += `<tr><td class="l"><span class="tm" style="font-size:13px">${k}</span></td>
+      <td><input type="number" step="0.5" value="${TEAMS[k].win}" data-t="${k}" data-i="win"></td>` +
+      TEAMS[k].f.map((v, i) => `<td><input type="number" value="${v}" data-t="${k}" data-i="${i}"></td>`).join('') +
+      `</tr>`;
+  }
+  document.getElementById('editgrid').innerHTML = h + '</tbody></table>';
+  document.getElementById('editgrid').addEventListener('change', e => {
+    const t = e.target.dataset.t; if (!t) return;
+    const i = e.target.dataset.i, v = +e.target.value;
+    if (i === 'win') TEAMS[t].win = v; else TEAMS[t].f[+i] = Math.max(0, Math.min(100, v));
+  });
+}
+
+/* --- orchestration --- */
+function labels(){
+  for (let i = 0; i < 13; i++) document.getElementById('v' + i).textContent = num('w' + i);
+  document.getElementById('vhfa').textContent = (num('hfa') / 10).toFixed(1);
+  document.getElementById('valt').textContent = (num('alt') / 10).toFixed(1);
+  document.getElementById('vdiv').textContent = num('div') + '%';
+  document.getElementById('vvar').textContent = (num('var') / 100).toFixed(2) + '×';
+  document.getElementById('vblend').textContent = num('blend') + '%';
+}
+
+function run(){
+  const N = +document.getElementById('nsims').value;
+  const st = document.getElementById('status');
+  st.textContent = 'Simulating ' + N.toLocaleString() + ' seasons…';
+  setTimeout(() => {
+    const t0 = performance.now();
+    const res = simulate(N);
+    document.getElementById('sbTable').innerHTML = oddsList(res, 'sb', '');
+    document.getElementById('confTable').innerHTML = oddsList(res, 'conf', 'c');
+    document.getElementById('afcStand').innerHTML = standings('AFC', res);
+    document.getElementById('nfcStand').innerHTML = standings('NFC', res);
+    document.getElementById('divRaces').innerHTML = divRaces(res);
+    document.getElementById('calib').innerHTML = calibration();
+    renderGame();
+    st.textContent = N.toLocaleString() + ' seasons · ' + (N * 272).toLocaleString() +
+      ' games · ' + ((performance.now() - t0) / 1000).toFixed(1) + 's';
+  }, 20);
+}
+
+(function init(){
+  const sel = ['away','home'];
+  const opts = KEYS.slice().sort((a, b) => TEAMS[a].n.localeCompare(TEAMS[b].n))
+    .map(k => `<option value="${k}">${TEAMS[k].n}</option>`).join('');
+  sel.forEach(id => { const e = document.getElementById(id); e.innerHTML = opts; });
+  document.getElementById('away').value = 'BUF';
+  document.getElementById('home').value = 'LAR';
+  sel.forEach(id => document.getElementById(id).addEventListener('change', renderGame));
+
+  buildEditor();
+  labels();
+  document.querySelectorAll('input[type=range]').forEach(r => r.addEventListener('input', labels));
+  document.getElementById('run').addEventListener('click', run);
+  document.getElementById('reset').addEventListener('click', () => location.reload());
+  run();
+})();
+
+/* ---- data-instrument panel. Deliberately separate from compute(): the market
+   path is measured and working, and a new UI must not be able to break it. ---- */
+function dataPanel(){
+  var el=function(id){ return document.getElementById(id); };
+  var hw=el('dwk');
+  if(hw) hw.textContent = DATA_WEEK + (typeof DATA_PARTIAL!=='undefined' && DATA_PARTIAL ? ' (partial)' : '')
+        + (typeof DATA_NG!=='undefined' ? ', ' + DATA_NG + ' games' : '');
+  var dl=el('dTeams');
+  if(dl && !dl._filled){            // plain property, not dataset: no DOM assumption
+    var names=Object.keys(DATA_R).sort(), h='';
+    for(var i=0;i<names.length;i++) h+='<option value="'+names[i]+'"></option>';
+    dl.innerHTML=h; dl._filled=1;
+  }
+
+  /* staleness guard: the rating set is only as current as its newest game. This
+     is in CODE because on 11/25 and 11/26 I wrote the CFB staleness rule as prose
+     and prose does not stop me quoting a stale number. */
+  var asof=new Date(DATA_ASOF+'T12:00:00Z'), days=Math.floor((Date.now()-asof)/86400000);
+  var stale='';
+  if(days>5) stale += ' *** newest game in the fit is '+DATA_ASOF+', '+days+' days ago ***';
+  if(typeof DATA_PARTIAL!=='undefined' && DATA_PARTIAL)
+    stale += ' *** week '+DATA_WEEK+' INCOMPLETE; last full week '
+          + (typeof DATA_LASTFULL!=='undefined'?DATA_LASTFULL:'?')+' ***';
+  if(stale) stale += ' -- do not quote as current without saying so.';
+  var hi=el('dHome'), ai=el('dAway'), ni=el('dNeu');
+  if(!hi||!ai) return;
+  var home=hi.value.trim(), away=ai.value.trim(), neu=(ni && ni.value==='1');
+  var set=function(p,q,m,msg){
+    el('dpH').textContent = p===null?'—':(p*100).toFixed(1)+'%';
+    el('dpA').textContent = q===null?'—':(q*100).toFixed(1)+'%';
+    el('dem').textContent = m===null?'—':(m>0?'+':'')+m.toFixed(1);
+    el('dsrc').textContent = msg;
+  };
+  if(!home||!away){ set(null,null,null,'enter both teams'); return; }
+  if(home===away){ set(null,null,null,'same team twice'); return; }
+  var refuse=dataRefusalReason();
+  if(refuse){ set(null,null,null,'REFUSED — '+refuse+'. Use the market instrument, or decline. '
+      +'A stale number with a warning next to it is still a number; this one is not offered.'); return; }
+  if(!dataRate(home)){ set(null,null,null,'"'+home+'" is not in the rating table — cannot price this game'); return; }
+  if(!dataRate(away)){ set(null,null,null,'"'+away+'" is not in the rating table — cannot price this game'); return; }
+  var m=dataMargin(home,away,neu), p=dataWP(home,away,neu);
+  var a=DATA_ACC.data;
+  set(p,1-p,m, 'data instrument, ratings through week '+DATA_WEEK
+      +(typeof DATA_PARTIAL!=='undefined' && DATA_PARTIAL?' (PARTIAL week)':'')+(neu?', neutral site':'')
+      +' — measured accuracy on 2024-26: pick '+(a.acc*100).toFixed(1)+'%, Brier '+a.brier
+      +', MAE '+a.mae+stale+' (market on the same games: pick '+(DATA_ACC.market.acc*100).toFixed(1)
+      +'%, Brier '+DATA_ACC.market.brier+'). Quote this number as a data-path number.');
+}
+['dHome','dAway','dNeu'].forEach(function(id){
+  var e=document.getElementById(id);
+  if(e){ e.addEventListener('input',dataPanel); e.addEventListener('change',dataPanel); }
+});
+dataPanel();
+</script>
+</body>
+</html>
